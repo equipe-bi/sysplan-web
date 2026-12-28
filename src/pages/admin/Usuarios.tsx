@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, Lock, LockOpen, Plus, Save } from 'lucide-react';
+import { Lock, LockOpen, Save } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabase, supabaseAdminAux } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { DataTable, type Coluna } from '@/components/DataTable';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Select } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/misc';
 import { formatDateTime } from '@/lib/utils';
 import type { Usuario } from '@/types';
@@ -15,9 +15,7 @@ import type { Usuario } from '@/types';
 export default function AdminUsuarios() {
   const { registraLog } = useAuth();
   const qc = useQueryClient();
-  const [novo, setNovo] = useState(false);
   const [edicao, setEdicao] = useState<Usuario | null>(null);
-  const [form, setForm] = useState({ nome: '', email: '', senha: '', perfil: 'usuario', filtro_comprador: 'GERAL' });
 
   const { data, isLoading } = useQuery({
     queryKey: ['usuarios'],
@@ -36,42 +34,12 @@ export default function AdminUsuarios() {
     },
   });
 
-  const criar = useMutation({
-    mutationFn: async () => {
-      if (!form.email || !form.senha || form.senha.length < 6) {
-        throw new Error('Informe e-mail e senha (mínimo 6 caracteres).');
-      }
-      // signUp em cliente auxiliar para não derrubar a sessão do admin
-      const { data: nova, error } = await supabaseAdminAux.auth.signUp({
-        email: form.email,
-        password: form.senha,
-        options: { data: { nome: form.nome, perfil: form.perfil } },
-      });
-      if (error) throw error;
-      if (nova.user) {
-        await supabase
-          .from('usuarios')
-          .update({ nome: form.nome, perfil: form.perfil, filtro_comprador: form.filtro_comprador })
-          .eq('id', nova.user.id);
-      }
-      registraLog('Admin - Criacao Usuario', 0, '', form.email);
-    },
-    onSuccess: () => {
-      toast.success('Usuário criado. Se a confirmação de e-mail estiver ativa no Supabase, ele deve confirmar antes do primeiro login.');
-      setNovo(false);
-      setForm({ nome: '', email: '', senha: '', perfil: 'usuario', filtro_comprador: 'GERAL' });
-      qc.invalidateQueries({ queryKey: ['usuarios'] });
-    },
-    onError: (e: any) => toast.error(e.message ?? String(e)),
-  });
-
   const salvarEdicao = useMutation({
     mutationFn: async () => {
       if (!edicao) return;
       const { error } = await supabase
         .from('usuarios')
         .update({
-          nome: edicao.nome,
           perfil: edicao.perfil,
           filtro_comprador: edicao.filtro_comprador,
           login_rede: edicao.login_rede,
@@ -98,15 +66,6 @@ export default function AdminUsuarios() {
     onError: (e: any) => toast.error(e.message ?? String(e)),
   });
 
-  const resetSenha = async (u: Usuario) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(u.email);
-    if (error) toast.error(error.message);
-    else {
-      registraLog('Admin - Reset Senha', 0, '', u.email);
-      toast.success(`E-mail de redefinição enviado para ${u.email}.`);
-    }
-  };
-
   const colunas: Coluna<Usuario>[] = [
     { key: 'nome', titulo: 'Nome' },
     { key: 'email', titulo: 'E-mail' },
@@ -124,9 +83,6 @@ export default function AdminUsuarios() {
           <Button variant="ghost" size="icon" className="h-7 w-7" title={u.bloqueado ? 'Desbloquear' : 'Bloquear'} onClick={(e) => { e.stopPropagation(); bloquear.mutate(u); }}>
             {u.bloqueado ? <LockOpen className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
           </Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7" title="Redefinir senha (e-mail)" onClick={(e) => { e.stopPropagation(); resetSenha(u); }}>
-            <KeyRound className="h-4 w-4" />
-          </Button>
         </div>
       ),
     },
@@ -137,9 +93,8 @@ export default function AdminUsuarios() {
       <div className="flex items-end justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Usuários</h1>
-          <p className="text-sm text-muted-foreground">Cadastro, bloqueio e redefinição de senha</p>
+          <p className="text-sm text-muted-foreground">Quem tem o módulo Sysplan no Napalma. Para incluir alguém, marque o módulo na Administração do Napalma.</p>
         </div>
-        <Button onClick={() => setNovo(true)}><Plus /> Novo usuário</Button>
       </div>
 
       <DataTable
@@ -151,41 +106,12 @@ export default function AdminUsuarios() {
         paginacao={25}
       />
 
-      <Dialog open={novo} onOpenChange={setNovo}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Novo usuário</DialogTitle>
-            <DialogDescription>O usuário receberá o perfil e permissões definidos aqui.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div><Label>Nome</Label><Input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} /></div>
-            <div><Label>E-mail</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-            <div><Label>Senha inicial</Label><Input type="password" value={form.senha} onChange={(e) => setForm({ ...form, senha: e.target.value })} /></div>
-            <div>
-              <Label>Perfil</Label>
-              <Select value={form.perfil} onChange={(e) => setForm({ ...form, perfil: e.target.value })}>
-                <option value="usuario">Usuário</option>
-                <option value="admin">Administrador</option>
-              </Select>
-            </div>
-            <div>
-              <Label>Filtro Comprador padrão</Label>
-              <Select value={form.filtro_comprador} onChange={(e) => setForm({ ...form, filtro_comprador: e.target.value })} options={compradores ?? ['GERAL']} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setNovo(false)}>Cancelar</Button>
-            <Button loading={criar.isPending} onClick={() => criar.mutate()}>Criar usuário</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       {edicao && (
         <Dialog open onOpenChange={(o) => !o && setEdicao(null)}>
           <DialogContent>
             <DialogHeader><DialogTitle>Editar usuário</DialogTitle></DialogHeader>
             <div className="space-y-3">
-              <div><Label>Nome</Label><Input value={edicao.nome} onChange={(e) => setEdicao({ ...edicao, nome: e.target.value })} /></div>
+              <div><Label>Nome</Label><Input value={edicao.nome} disabled /></div>
               <div><Label>E-mail</Label><Input value={edicao.email} disabled /></div>
               <div>
                 <Label>Perfil</Label>

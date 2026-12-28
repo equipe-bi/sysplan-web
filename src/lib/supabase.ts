@@ -1,20 +1,30 @@
 import { createClient } from '@supabase/supabase-js';
 
-const url = import.meta.env.VITE_SUPABASE_URL as string;
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+/**
+ * Os dados passam pelo Napalma (/api/sysplan): o navegador não recebe chave nem token. O login é o do Napalma, em
+ * cookie que só o servidor lê, e o banco confere o módulo e a permissão de cada tela.
+ */
+const BASE = `${window.location.origin}/api/sysplan`;
 
-if (!url || !anonKey) {
-  throw new Error('VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY devem estar definidos no .env');
+let saindo = false;
+/** Sessão encerrada: volta para o login do Napalma e, depois de entrar, para esta mesma tela */
+export function irParaLogin() {
+  if (saindo) return;
+  saindo = true;
+  window.location.assign(`/login?voltar=${encodeURIComponent(window.location.pathname + window.location.search)}`);
 }
 
-export const supabase = createClient(url, anonKey);
+/** fetch para o Napalma: 401 = a sessão terminou */
+export const chamar: typeof fetch = async (entrada, opcoes) => {
+  const r = await fetch(entrada, opcoes);
+  if (r.status === 401) irParaLogin();
+  return r;
+};
 
-/**
- * Cliente auxiliar com storage isolado: permite ao administrador criar
- * usuários (signUp) sem derrubar a própria sessão.
- */
-export const supabaseAdminAux = createClient(url, anonKey, {
-  auth: { storageKey: 'sysplan-aux', persistSession: false, autoRefreshToken: false },
+export const supabase = createClient(BASE, 'napalma', {
+  db: { schema: 'sysplan' },
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  global: { fetch: chamar },
 });
 
 /**

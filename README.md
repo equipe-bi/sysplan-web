@@ -13,6 +13,19 @@ segura e multiusuário.
 
 ---
 
+## No Napalma (branch `napalma`)
+
+O Sysplan passa a abrir dentro do Napalma, em `/sysplan`, com o banco e o login de lá. O que muda em relação ao resto
+deste arquivo:
+
+- não há tela de login, cadastro de pessoa nem senha aqui: quem inclui é a Administração do Napalma (módulo Sysplan);
+  aqui ficam só o perfil e as permissões por tela;
+- o navegador não fala com o Supabase: tudo passa por `/api/sysplan` do Napalma, que confere a sessão;
+- as tabelas ficam no schema `sysplan` do banco do Napalma. A migração que vale é a do repositório Painel-BI
+  (`20261228120000_sysplan_area`); as de `supabase/` daqui são do projeto antigo;
+- `scripts/` (carga do Access) ainda aponta para o projeto antigo e será adaptado na etapa da carga;
+- detalhes em `CONTEXTO_SYSPLAN.md`, no repositório Painel-BI.
+
 ## 📌 O que é o site 
 
 O **SysPlan** controla toda a carteira de compras da Chilli Beans — do pedido ao

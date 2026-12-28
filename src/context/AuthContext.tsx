@@ -1,16 +1,15 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { Session } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { chamar, supabase } from '@/lib/supabase';
 import type { Usuario, Permissao } from '@/types';
 
 interface AuthState {
-  session: Session | null;
   usuario: Usuario | null;
   permissoes: Permissao[];
   carregando: boolean;
   isAdmin: boolean;
   podeVer: (tela: string) => boolean;
   podeEditar: (tela: string) => boolean;
+  /** volta para o Napalma (a sessão é a mesma) */
   sair: () => Promise<void>;
   registraLog: (transacao: string, item?: number, anterior?: string, atual?: string, campo?: string) => void;
 }
@@ -18,51 +17,35 @@ interface AuthState {
 const AuthContext = createContext<AuthState>(null!);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [permissoes, setPermissoes] = useState<Permissao[]>([]);
   const [carregando, setCarregando] = useState(true);
 
+  // quem está logado vem do Napalma; o perfil e as permissões por tela são do Sysplan
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      if (!data.session) setCarregando(false);
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_ev, s) => {
-      setSession(s);
-      if (!s) {
-        setUsuario(null);
-        setPermissoes([]);
-        setCarregando(false);
-      }
-    });
-    return () => sub.subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    if (!session?.user) return;
     let ativo = true;
     (async () => {
-      const [{ data: u }, { data: p }] = await Promise.all([
-        supabase.from('usuarios').select('*').eq('id', session.user.id).single(),
-        supabase.from('permissoes').select('*').eq('usuario_id', session.user.id),
-      ]);
-      if (!ativo) return;
-      if (u?.bloqueado) {
-        await supabase.auth.signOut();
+      const r = await chamar('/api/sysplan/eu').catch(() => null);
+      const id = r?.ok ? ((await r.json()) as { id: string }).id : null;
+      if (!ativo || r?.status === 401) return;
+      if (!id) {
+        setCarregando(false);
         return;
       }
-      setUsuario(u as Usuario | null);
+      const [{ data: u }, { data: p }] = await Promise.all([
+        supabase.from('usuarios').select('*').eq('id', id).maybeSingle(),
+        supabase.from('permissoes').select('*').eq('usuario_id', id),
+      ]);
+      if (!ativo) return;
+      setUsuario(u && !u.bloqueado ? (u as Usuario) : null);
       setPermissoes((p as Permissao[]) ?? []);
       setCarregando(false);
-      if (u) {
-        supabase.rpc('fn_registra_transacao', { p_transacao: 'Entrada' }).then(() => {});
-      }
+      if (u) supabase.rpc('fn_registra_transacao', { p_transacao: 'Entrada' }).then(() => {});
     })();
     return () => {
       ativo = false;
     };
-  }, [session?.user?.id]);
+  }, []);
 
   const isAdmin = usuario?.perfil === 'admin';
   const podeVer = (tela: string) =>
@@ -72,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const sair = async () => {
     await supabase.rpc('fn_registra_transacao', { p_transacao: 'Saida' });
-    await supabase.auth.signOut();
+    window.location.assign('/');
   };
 
   const registraLog = (transacao: string, item = 0, anterior = '', atual = '', campo = '') => {
@@ -89,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ session, usuario, permissoes, carregando, isAdmin, podeVer, podeEditar, sair, registraLog }}
+      value={{ usuario, permissoes, carregando, isAdmin, podeVer, podeEditar, sair, registraLog }}
     >
       {children}
     </AuthContext.Provider>

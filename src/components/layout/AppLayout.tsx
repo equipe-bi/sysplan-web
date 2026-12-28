@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router-dom';
 import {
   Boxes,
   ClipboardCheck,
@@ -83,7 +83,6 @@ export function AppLayout() {
   const [aberta, setAberta] = useState(true);
   const { usuario, podeVer, sair } = useAuth();
   const { tema, alternar } = useTheme();
-  const navigate = useNavigate();
 
   const grupos = MENUS.map((g) => ({
     ...g,
@@ -166,11 +165,8 @@ export function AppLayout() {
               variant="ghost"
               size="icon"
               className="text-white hover:bg-white/15 hover:text-white"
-              title="Sair"
-              onClick={async () => {
-                await sair();
-                navigate('/login');
-              }}
+              title="Voltar ao Napalma"
+              onClick={() => sair()}
             >
               <LogOut />
             </Button>

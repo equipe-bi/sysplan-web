@@ -17,7 +17,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AuthProvider>
-          <BrowserRouter>
+          <BrowserRouter basename="/sysplan">
             <App />
           </BrowserRouter>
           <Toaster richColors position="top-right" />

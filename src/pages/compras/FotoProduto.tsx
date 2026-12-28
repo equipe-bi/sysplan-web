@@ -10,20 +10,14 @@ import { confirmar } from '@/components/ui/confirm';
 import { cn } from '@/lib/utils';
 
 /**
- * Foto do produto por referência do fornecedor.
- * Fonte principal: banco de imagens (Cloudinary, mapeado em fotos_produto);
- * fallback: bucket legado do Supabase Storage.
+ * Foto do produto por referência do fornecedor: banco de imagens (Cloudinary, mapeado em fotos_produto).
  */
 export function useFotoProduto(refFornecedor: string | null) {
   return useQuery({
     queryKey: ['foto_produto', refFornecedor],
     enabled: !!refFornecedor,
     staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const cloudinary = await buscarFotoProduto(refFornecedor!).catch(() => null);
-      if (cloudinary) return cloudinary;
-      return supabase.storage.from('fotos-produto').getPublicUrl(`${refFornecedor}.jpg`).data.publicUrl;
-    },
+    queryFn: () => buscarFotoProduto(refFornecedor!).catch(() => null),
   });
 }
 
@@ -158,7 +152,6 @@ export function FotoInline({
     try {
       const { error } = await supabase.from('fotos_produto').delete().eq('cd_ref_fornecedor', refFornecedor);
       if (error) throw error;
-      await supabase.storage.from('fotos-produto').remove([`${refFornecedor}.jpg`]).catch(() => {});
       toast.success('Foto excluída.');
       qc.invalidateQueries({ queryKey: ['foto_produto', refFornecedor] });
     } catch (e: any) {

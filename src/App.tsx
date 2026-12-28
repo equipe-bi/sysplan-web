@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Skeleton } from '@/components/ui/misc';
-import Login from '@/pages/Login';
 import Dashboard from '@/pages/Dashboard';
 import ListaCompras from '@/pages/compras/ListaCompras';
 import AtualizacaoSAP from '@/pages/compras/AtualizacaoSAP';
@@ -22,10 +21,8 @@ import AdminImportacoes from '@/pages/admin/Importacoes';
 import AdminLogs from '@/pages/admin/Logs';
 
 function Protegida({ tela, children }: { tela: string | null; children: React.ReactNode }) {
-  const { session, usuario, carregando, podeVer } = useAuth();
-  // sessão existente com perfil ainda carregando não pode redirecionar,
-  // senão entra em loop com o redirect inverso da tela de login
-  if (carregando || (session && !usuario)) {
+  const { usuario, carregando, podeVer } = useAuth();
+  if (carregando) {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="w-72 space-y-3">
@@ -36,7 +33,15 @@ function Protegida({ tela, children }: { tela: string | null; children: React.Re
       </div>
     );
   }
-  if (!session) return <Navigate to="/login" replace />;
+  if (!usuario) {
+    return (
+      <div className="flex h-screen flex-col items-center justify-center gap-2 px-6 text-center">
+        <p className="text-lg font-medium">Não foi possível abrir o Sysplan</p>
+        <p className="text-sm text-muted-foreground">Seu acesso pode estar bloqueado. Fale com o administrador do Sysplan ou tente de novo.</p>
+        <a href="/" className="mt-2 text-sm font-medium underline underline-offset-4">Voltar ao Napalma</a>
+      </div>
+    );
+  }
   if (tela && !podeVer(tela)) {
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-2 text-muted-foreground">
@@ -51,7 +56,6 @@ function Protegida({ tela, children }: { tela: string | null; children: React.Re
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
       <Route
         element={
           <Protegida tela={null}>

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FileUp, Save, SearchCheck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { enviarArquivoPI } from '@/lib/pi-arquivo';
 import { useAuth } from '@/context/AuthContext';
 import { GRUPO_GERAL, useCombos, useEssentials, useGrupos } from '@/services/combos';
 import { parsePI, extrairFotoPI, traduzCoresPI, type DadosPI } from '@/lib/pi-parser';
@@ -191,14 +192,17 @@ export default function CadastroPI() {
         .eq('cd_compra', compra.cd_compra);
       if (error) throw error;
 
-      // Arquivo da PI fica no Supabase Storage; a foto do produto sobe para o
+      // Arquivo da PI fica no storage do Napalma (depósito sysplan-pi); a foto do produto sobe para o
       // banco de imagens (Cloudinary) e é mapeada pela Ref. Fornecedor.
       const nomeBase = `${usuario?.nome ?? 'user'} - ${hojeISO().replace(/-/g, '')} - ${arquivo?.name ?? 'pi.xlsx'}`;
       let pathArquivo: string | null = null;
       let pathFoto: string | null = null;
       if (arquivo) {
-        pathArquivo = `pi/${compra.cd_pedido_fornecedor}/${nomeBase}`;
-        await supabase.storage.from('arquivos-pi').upload(pathArquivo, arquivo, { upsert: true });
+        // a compra já foi salva: se o arquivo não subir, avisa e segue sem ele
+        pathArquivo = await enviarArquivoPI(compra.cd_pedido_fornecedor, nomeBase, arquivo).catch((e: Error) => {
+          toast.warning(`Compra salva, mas o arquivo da PI não foi guardado: ${e.message}`);
+          return null;
+        });
       }
       if (foto && compra.cd_material_fornecedor) {
         pathFoto = await salvarFotoProduto(compra.cd_material_fornecedor, foto);
