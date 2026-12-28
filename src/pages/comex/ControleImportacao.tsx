@@ -131,26 +131,25 @@ export default function ControleImportacao() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="cabecalho">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Controle de Importação</h1>
-          <p className="text-sm text-muted-foreground">Consolidação Comex &gt; Despachante &gt; Fornecedor</p>
+          <h1 className="titulo">Controle de Importação</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="acoes">
           <Button variant="outline" onClick={() => refetch()}><RefreshCw /> Atualizar</Button>
           <Button variant="outline" onClick={exportarRelatorio}><FileDown /> Relatório</Button>
         </div>
       </div>
 
       <Card>
-        <CardContent className="flex flex-wrap items-end gap-3 p-3">
+        <CardContent className="filtros sm:p-4">
           <div className="w-36"><Label>Canal</Label><Select value={canal} onChange={(e) => setCanal(e.target.value)} placeholder="Todos" options={opcoes('CANAL')} /></div>
          <div className="w-36"><Label>Grupo</Label><SearchInput value={grupo} onChange={(e) => setGrupo(e.target.value)} onClear={() => setGrupo('')} /></div>
          <div className="w-36"><Label>Griffe</Label><SearchInput value={griffe} onChange={(e) => setGriffe(e.target.value)} onClear={() => setGriffe('')} /></div>
           <div className="w-28"><Label>Rec. início</Label><Input value={inicioRec} onChange={(e) => setInicioRec(e.target.value.replace(/\D/g, ''))} /></div>
           <div className="w-28"><Label>Rec. fim</Label><Input value={fimRec} onChange={(e) => setFimRec(e.target.value.replace(/\D/g, ''))} /></div>
-          <div className="ml-auto flex items-end gap-2">
-            <div className="w-32">
+          <div className="col-span-2 flex items-end gap-2 sm:ml-auto">
+            <div className="min-w-0 flex-1 sm:w-44">
               <Label>Lista entrega origem</Label>
               <Select value={mesLista} onChange={(e) => setMesLista(e.target.value)} placeholder="Mês..." options={mesesDelivery} />
             </div>
@@ -159,10 +158,10 @@ export default function ControleImportacao() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Status consolidado</CardTitle></CardHeader>
-          <CardContent className="space-y-1 p-2">
+          <CardHeader><CardTitle>Status consolidado</CardTitle></CardHeader>
+          <CardContent className="space-y-0.5 px-2 pb-2 sm:px-2 sm:pb-2">
             {isLoading
               ? Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)
               : porStatus.map((s) => (
@@ -170,14 +169,14 @@ export default function ControleImportacao() {
                     key={s.status}
                     onClick={() => setStatusSelecionado(statusSelecionado === s.status ? null : s.status)}
                     className={cn(
-                      'flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors',
+                      'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors',
                       statusSelecionado === s.status
-                        ? 'bg-primary text-primary-foreground'
-                        : 'hover:bg-accent',
+                        ? 'bg-ink text-ink-fg'
+                        : 'hover:bg-muted',
                     )}
                   >
                     <span className="truncate">{s.status}</span>
-                    <span className="ml-2 font-semibold">{formatNumber(s.qtde, 0)}</span>
+                    <span className="ml-2 font-semibold tabular">{formatNumber(s.qtde, 0)}</span>
                   </button>
                 ))}
           </CardContent>
@@ -187,7 +186,6 @@ export default function ControleImportacao() {
           dados={detalhe}
           carregando={isLoading}
           rowKey={(r) => r.cd_compra}
-          altura="calc(100vh - 380px)"
         />
       </div>
     </div>

@@ -24,28 +24,26 @@ function Protegida({ tela, children }: { tela: string | null; children: React.Re
   const { usuario, carregando, podeVer } = useAuth();
   if (carregando) {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="w-72 space-y-3">
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-2/3" />
-          <Skeleton className="h-8 w-1/2" />
-        </div>
+      <div className="space-y-4 px-4 pt-4 md:px-6 md:pt-6 lg:px-8">
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-64 w-full" />
       </div>
     );
   }
   if (!usuario) {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-2 px-6 text-center">
-        <p className="text-lg font-medium">Não foi possível abrir o Sysplan</p>
+        <p className="text-[17px] font-semibold tracking-[-0.015em]">Não foi possível abrir o Sysplan</p>
         <p className="text-sm text-muted-foreground">Seu acesso pode estar bloqueado. Fale com o administrador do Sysplan ou tente de novo.</p>
-        <a href="/" className="mt-2 text-sm font-medium underline underline-offset-4">Voltar ao Napalma</a>
+        <a href="/" target="_top" className="mt-2 text-sm font-medium underline underline-offset-4">Voltar ao Napalma</a>
       </div>
     );
   }
   if (tela && !podeVer(tela)) {
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-2 text-muted-foreground">
-        <p className="text-lg font-medium">Acesso negado</p>
+        <p className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">Acesso negado</p>
         <p className="text-sm">Você não possui permissão para esta tela. Contate o administrador.</p>
       </div>
     );

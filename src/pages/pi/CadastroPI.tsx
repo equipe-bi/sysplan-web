@@ -272,12 +272,11 @@ export default function CadastroPI() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="cabecalho">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Cadastro de PI</h1>
-          <p className="text-sm text-muted-foreground">Importação de Proforma Invoice do fornecedor</p>
+          <h1 className="titulo">Cadastro de PI</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="acoes">
           {editavel && (
             <>
               <Button onClick={() => document.getElementById('arq-pi')?.click()}>
@@ -302,10 +301,10 @@ export default function CadastroPI() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-3 text-base">
+          <CardHeader>
+            <CardTitle className="flex flex-wrap items-center gap-3">
               Vincular à compra
               <div className="flex items-center gap-1">
                 <Input
@@ -325,7 +324,7 @@ export default function CadastroPI() {
           </CardHeader>
           <CardContent>
             {!compra ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
+              <p className="py-10 text-center text-[13.5px] text-muted-foreground">
                 Importe uma PI ou informe o CD Sysplan da compra em aberto para vincular.
               </p>
             ) : (
@@ -388,12 +387,12 @@ export default function CadastroPI() {
         </Card>
 
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Dados da PI / Foto</CardTitle></CardHeader>
+          <CardHeader><CardTitle>PI e foto</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
             {fotoUrl ? (
-              <img src={fotoUrl} alt="Foto do produto" className="w-full rounded-md border object-contain" style={{ maxHeight: 200 }} />
+              <img src={fotoUrl} alt="Foto do produto" className="w-full rounded-xl border bg-white object-contain" style={{ maxHeight: 200 }} />
             ) : (
-              <div className="flex h-32 items-center justify-center rounded-md border text-muted-foreground">Sem foto</div>
+              <div className="flex h-32 items-center justify-center rounded-xl border text-subtle">Sem foto</div>
             )}
             {pi && (
               <div className="space-y-1 text-muted-foreground">
@@ -411,37 +410,37 @@ export default function CadastroPI() {
 
       {cores.length > 0 && (
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Cores da PI (tradução automática — edite se necessário)</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Cores da PI, com tradução automática</CardTitle></CardHeader>
           <CardContent className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[760px] text-[13px] tabular">
               <thead>
-                <tr className="border-b text-left text-muted-foreground">
-                  <th className="p-1">Cor</th><th className="p-1">Lente (PT)</th><th className="p-1">Armação (PT)</th>
-                  <th className="p-1">Acab. Armação (PT)</th><th className="p-1">Haste (PT)</th><th className="p-1">Acab. Haste (PT)</th>
-                  <th className="p-1">Qtde</th><th className="p-1">FOB</th>
+                <tr className="border-b text-left">
+                  <th className="rotulo p-1.5">Cor</th><th className="rotulo p-1.5">Lente (PT)</th><th className="rotulo p-1.5">Armação (PT)</th>
+                  <th className="rotulo p-1.5">Acab. Armação (PT)</th><th className="rotulo p-1.5">Haste (PT)</th><th className="rotulo p-1.5">Acab. Haste (PT)</th>
+                  <th className="rotulo p-1.5">Qtde</th><th className="rotulo p-1.5">FOB</th>
                 </tr>
               </thead>
               <tbody>
                 {cores.map((c, i) => (
                   <tr key={c.numero} className="border-b">
-                    <td className="p-1 font-medium">{c.numero}</td>
+                    <td className="p-1.5 font-medium">{c.numero}</td>
                     {(['lente', 'armacao', 'acabArmacao', 'haste', 'acabHaste'] as const).map((campo) => (
-                      <td key={campo} className="p-1">
+                      <td key={campo} className="p-1.5">
                         <Input
-                          className="h-7 text-xs"
+                          className="h-8 rounded-lg px-2 text-[13px]"
                           value={(c.pt as any)[campo]}
                           onChange={(e) => atualizaCor(i, 'pt', campo, e.target.value)}
                           title={`Inglês: ${(c.ing as any)[campo] || '—'}`}
                         />
                       </td>
                     ))}
-                    <td className="p-1 w-16">{formatNumber(c.qtde, 0)}</td>
-                    <td className="p-1 w-16">{formatNumber(c.fob)}</td>
+                    <td className="w-16 p-1.5 text-right">{formatNumber(c.qtde, 0)}</td>
+                    <td className="w-16 p-1.5 text-right">{formatNumber(c.fob)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-2 text-[12.5px] text-muted-foreground">
               Total cores: {formatNumber(cores.reduce((s, c) => s + c.qtde, 0), 0)} un ·{' '}
               {formatNumber(cores.reduce((s, c) => s + c.qtde * c.fob, 0))} FOB
             </p>

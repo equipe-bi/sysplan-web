@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Columns3,
   FileSpreadsheet,
   FileText,
   Filter,
@@ -358,35 +359,16 @@ export default function ListaCompras() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex items-center gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">Lista de Compras</h1>
-            <p className="text-sm text-muted-foreground">Carteira de compras e importação</p>
-          </div>
-          {selecionadas.size >= 2 && editavel && (
-            <EdicaoMassaCampo
-              selecionadas={selecionadas}
-              grupos={gruposSelecionados}
-              temRecebimentoPassado={(compras ?? []).some(
-                (c) => selecionadas.has(c.cd_compra) && !!c.dt_recebimento && c.dt_recebimento < hojeISO().slice(0, 7) + '-01',
-              )}
-              onLimparSelecao={() => setSelecionadas(new Set())}
-              onAplicado={() => {
-                setSelecionadas(new Set());
-                qc.invalidateQueries({ queryKey: ['compras_lista'] });
-              }}
-            />
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <div className="cabecalho">
+        <h1 className="titulo">Lista de Compras</h1>
+        <div className="acoes">
           {editavel && (
             <>
               <Button onClick={() => setCdEdicao(0)}>
                 <Plus /> Novo Registro
               </Button>
               <Button variant="secondary" onClick={() => setColsModalOpen(true)}>
-                <Layers /> Colunas
+                <Columns3 /> Colunas
               </Button>
               <Button variant="secondary" onClick={() => setCadastroMassa(true)}>
                 <Layers /> Cadastro em Massa
@@ -394,7 +376,7 @@ export default function ListaCompras() {
             </>
           )}
           <Button variant="outline" onClick={() => setDialogFiltros(true)}>
-            <Filter /> Filtros {filtrosAvancados.length > 0 && <Badge>{filtrosAvancados.length}</Badge>}
+            <Filter /> Mais filtros {filtrosAvancados.length > 0 && <Badge>{filtrosAvancados.length}</Badge>}
           </Button>
           <Button variant="outline" onClick={() => refetch()}>
             <RefreshCw /> Atualizar
@@ -464,6 +446,21 @@ export default function ListaCompras() {
           </Button>
       </PainelFiltros>
 
+      {selecionadas.size >= 2 && editavel && (
+        <EdicaoMassaCampo
+          selecionadas={selecionadas}
+          grupos={gruposSelecionados}
+          temRecebimentoPassado={(compras ?? []).some(
+            (c) => selecionadas.has(c.cd_compra) && !!c.dt_recebimento && c.dt_recebimento < hojeISO().slice(0, 7) + '-01',
+          )}
+          onLimparSelecao={() => setSelecionadas(new Set())}
+          onAplicado={() => {
+            setSelecionadas(new Set());
+            qc.invalidateQueries({ queryKey: ['compras_lista'] });
+          }}
+        />
+      )}
+
       <DataTable
         colunas={[
           ...colunas,
@@ -476,7 +473,7 @@ export default function ListaCompras() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6 text-destructive"
+                    className="h-7 w-7 hover:text-neg"
                     title="Excluir (lógico)"
                     onClick={async (e) => {
                       e.stopPropagation();
@@ -526,7 +523,7 @@ export default function ListaCompras() {
         onRowDoubleClick={abrirEdicao}
         autofiltro
         rodape={
-          <span className="ml-3">
+          <span className="mt-0.5 block sm:ml-3 sm:mt-0 sm:inline">
             Qtde: <b>{formatNumber(resumo.qtde, 0)}</b> · FOB médio: <b>{formatNumber(resumo.fobMedio)}</b> · PV médio:{' '}
             <b>{formatNumber(resumo.pvMedio)}</b> · Margem: <b>{formatPercent(resumo.margem)}</b>
           </span>
@@ -537,7 +534,7 @@ export default function ListaCompras() {
       <Dialog open={dialogFiltros} onOpenChange={setDialogFiltros}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Filtros avançados</DialogTitle>
+            <DialogTitle>Mais filtros</DialogTitle>
           </DialogHeader>
           <div className="space-y-2">
             {filtrosAvancados.map((f, i) => (
@@ -575,7 +572,7 @@ export default function ListaCompras() {
                   }}
                 />
                 <Button variant="ghost" size="icon" onClick={() => setFiltrosAvancados(filtrosAvancados.filter((_, j) => j !== i))}>
-                  <Trash2 className="text-destructive" />
+                  <Trash2 />
                 </Button>
               </div>
             ))}
@@ -606,7 +603,7 @@ export default function ListaCompras() {
             <DialogTitle>Colunas visíveis</DialogTitle>
           </DialogHeader>
           <div className="space-y-2 py-2">
-            <div className="text-sm text-muted-foreground">Toggle as colunas que deseja ver na lista. Salvo no navegador por usuário.</div>
+            <div className="text-sm text-muted-foreground">A escolha fica guardada neste navegador.</div>
             <div className="space-y-1 pt-2">
               <label className="flex items-center gap-2">
                 <input

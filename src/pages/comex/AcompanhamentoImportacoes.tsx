@@ -186,14 +186,14 @@ export default function AcompanhamentoImportacoes() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="cabecalho">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Follow-up Agente de Carga</h1>
-          <p className="text-sm text-muted-foreground">
-            Duplo clique edita o embarque · clique seleciona (Shift para intervalo) · use o funil no cabeçalho para filtrar
+          <h1 className="titulo">Follow-up Agente de Carga</h1>
+          <p className="subtitulo">
+            Duplo clique edita o embarque. Clique seleciona, com Shift seleciona o intervalo.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="acoes">
           <Button variant="outline" onClick={() => refetch()}><RefreshCw /> Atualizar</Button>
           <Button
             variant="outline"
@@ -215,7 +215,7 @@ export default function AcompanhamentoImportacoes() {
       <div className="flex flex-wrap gap-2">
         {resumoStatus.map(([s, n]) => (
           <button key={s} onClick={() => setStatusSel(statusSel === s ? '' : s)}>
-            <Badge variant={statusSel === s ? 'default' : CORES_STATUS[s] ?? 'secondary'} className="cursor-pointer px-3 py-1">
+            <Badge variant={statusSel === s ? 'default' : CORES_STATUS[s] ?? 'secondary'} className="cursor-pointer px-3 py-1 text-[12.5px]">
               {s}: {formatNumber(n, 0)}
             </Badge>
           </button>
@@ -224,7 +224,7 @@ export default function AcompanhamentoImportacoes() {
 
       {selecionadas.size >= 2 && editavel && (
         <Card>
-          <CardContent className="flex flex-wrap items-end gap-2 p-3">
+          <CardContent className="flex flex-wrap items-end gap-2 p-4 sm:p-4">
             <div>
               <Label className="flex items-center gap-1">
                 <PencilRuler className="h-3 w-3" /> Edição em massa ({selecionadas.size} linhas)
@@ -296,11 +296,11 @@ export default function AcompanhamentoImportacoes() {
           <DialogContent className="max-w-3xl">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                {edicao.cd_pedido_sap} — {edicao.cd_material_pai}
+                {edicao.cd_pedido_sap} · {edicao.cd_material_pai}
                 <Badge variant={CORES_STATUS[edicao.dc_status_calculado] ?? 'secondary'}>{edicao.dc_status_calculado}</Badge>
               </DialogTitle>
             </DialogHeader>
-            <div className="rounded-md bg-muted/40 p-2 text-sm text-muted-foreground">
+            <div className="rounded-xl bg-muted px-3 py-2 text-[13px] text-muted-foreground">
               {edicao.dc_grupo} · {edicao.dc_canal} · {edicao.dc_fornecedor} · PI {edicao.cd_pedido_fornecedor} ·{' '}
               {formatNumber(edicao.nr_quantidade, 0)} un · Delivery {formatDate(edicao.dt_delivery)} · Recebimento {formatDate(edicao.dt_recebimento)}
             </div>

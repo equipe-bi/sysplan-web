@@ -170,11 +170,11 @@ export function CheckMB51({ editavel }: { editavel: boolean }) {
           render: (r: LinhaCheck) =>
             r.cd_compra ? (
               <div className="flex gap-1">
-                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={(e) => { e.stopPropagation(); abrirAlterar(r); }}>
+                <Button variant="ghost" size="sm" className="h-7 px-2 text-[12.5px]" onClick={(e) => { e.stopPropagation(); abrirAlterar(r); }}>
                   <Pencil className="h-3 w-3" /> Alterar para
                 </Button>
                 <Button
-                  variant="ghost" size="sm" className="h-6 px-2 text-xs text-destructive"
+                  variant="ghost" size="sm" className="h-7 px-2 text-[12.5px] hover:text-neg"
                   onClick={async (e) => {
                     e.stopPropagation();
                     if (await confirmar({ titulo: 'Excluir registro', mensagem: `O registro ${r.cd_compra} será marcado como EXCLUIDO (não é apagado da tabela). Continuar?`, variante: 'destructive', textoConfirmar: 'Excluir' })) excluir.mutate(r);
@@ -193,13 +193,13 @@ export function CheckMB51({ editavel }: { editavel: boolean }) {
       <div className="flex flex-wrap items-center gap-2">
         {resumo.map(([s, n]) => (
           <button key={s} onClick={() => setStatusSel(statusSel === s ? '' : s)}>
-            <Badge variant={statusSel === s ? 'default' : CORES[s] ?? 'secondary'} className="cursor-pointer px-3 py-1">
+            <Badge variant={statusSel === s ? 'default' : CORES[s] ?? 'secondary'} className="cursor-pointer px-3 py-1 text-[12.5px]">
               {s}: {formatNumber(n, 0)}
             </Badge>
           </button>
         ))}
         {(duplicados?.length ?? 0) > 0 && (
-          <Badge variant="outline" className="px-3 py-1">Pedidos duplicados: {duplicados!.length}</Badge>
+          <Badge variant="outline" className="px-3 py-1 text-[12.5px]">Pedidos duplicados: {duplicados!.length}</Badge>
         )}
         <Button
           variant="outline" size="sm" className="ml-auto"
@@ -211,7 +211,7 @@ export function CheckMB51({ editavel }: { editavel: boolean }) {
 
       {(data ?? []).length === 0 && !isLoading && (
         <Card>
-          <CardContent className="p-6 text-center text-sm text-muted-foreground">
+          <CardContent className="p-6 text-center text-[13.5px] text-muted-foreground sm:p-6">
             Nenhuma divergência encontrada. Importe o MB51 atualizado (botão acima) para rodar a conferência.
           </CardContent>
         </Card>
@@ -223,7 +223,7 @@ export function CheckMB51({ editavel }: { editavel: boolean }) {
         <Dialog open onOpenChange={(o) => !o && setAlterar(null)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Alterar registro — CD {alterar.cd_compra}</DialogTitle>
+              <DialogTitle>Compra {alterar.cd_compra}</DialogTitle>
               <DialogDescription>
                 {alterar.status} · Pedido {alterar.cd_pedido_sap} · MB51: {alterar.material_mb51 ?? '—'} em {formatDate(alterar.dt_mb51)}
               </DialogDescription>

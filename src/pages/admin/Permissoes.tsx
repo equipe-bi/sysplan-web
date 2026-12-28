@@ -95,12 +95,12 @@ export default function AdminPermissoes() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Permissões</h1>
-        <p className="text-sm text-muted-foreground">Acesso por tela para cada usuário (administradores têm acesso total)</p>
+        <h1 className="titulo">Permissões</h1>
+        <p className="subtitulo">Administrador vê e edita tudo</p>
       </div>
 
       <Card>
-        <CardContent className="flex flex-wrap items-end gap-3 p-3">
+        <CardContent className="filtros sm:p-4">
           <div className="w-72">
             <Label>Usuário</Label>
             <Select value={usuarioId} onChange={(e) => setUsuarioId(e.target.value)} placeholder="Selecione...">
@@ -109,7 +109,7 @@ export default function AdminPermissoes() {
               ))}
             </Select>
           </div>
-          {usuarioSel?.perfil === 'admin' && <Badge>Administrador — acesso total independente das marcações</Badge>}
+          {usuarioSel?.perfil === 'admin' && <Badge>Administrador: acesso total</Badge>}
           {usuarioId && (
             <Button className="ml-auto" loading={salvar.isPending} disabled={alteracoes.size === 0} onClick={() => salvar.mutate()}>
               <Save /> Salvar ({alteracoes.size})
@@ -125,20 +125,20 @@ export default function AdminPermissoes() {
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {[...grupos.entries()].map(([grupo, itens]) => (
               <Card key={grupo}>
-                <CardContent className="p-4">
-                  <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{grupo}</p>
-                  <div className="space-y-2">
+                <CardContent className="pt-4">
+                  <p className="rotulo mb-2">{grupo}</p>
+                  <div className="divide-y">
                     {itens.map((t) => {
                       const p = efetiva(t.codigo);
                       return (
-                        <div key={t.codigo} className="flex items-center justify-between gap-2 text-sm">
+                        <div key={t.codigo} className="flex items-center justify-between gap-2 py-2 text-[13.5px]">
                           <span>{t.nome}</span>
                           <div className="flex gap-3">
-                            <label className="flex items-center gap-1 text-xs">
+                            <label className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
                               <input type="checkbox" className="h-4 w-4" checked={p.pode_visualizar} onChange={() => alterna(t.codigo, 'pode_visualizar')} />
                               Ver
                             </label>
-                            <label className="flex items-center gap-1 text-xs">
+                            <label className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
                               <input type="checkbox" className="h-4 w-4" checked={p.pode_editar} onChange={() => alterna(t.codigo, 'pode_editar')} />
                               Editar
                             </label>

@@ -2,64 +2,151 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Mesma fonte, cores e medidas do Napalma (web/src/app/globals.css de lá). Mudou lá, muda aqui. */
+@font-face {
+  font-family: 'Geist';
+  src: url('./assets/fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 224 71% 4%;
-    --card: 220 33% 98%;
-    --card-foreground: 224 71% 4%;
-    --primary: 220 66% 32%;
-    --primary-foreground: 210 20% 98%;
-    --secondary: 220 14% 96%;
-    --secondary-foreground: 220 9% 26%;
-    --muted: 220 14% 96%;
-    --muted-foreground: 220 9% 46%;
-    --accent: 220 14% 93%;
-    --accent-foreground: 220 9% 20%;
-    --destructive: 0 72% 45%;
-    --destructive-foreground: 210 20% 98%;
-    --border: 220 13% 89%;
-    --input: 220 13% 85%;
-    --ring: 220 66% 40%;
-    --radius: 0.5rem;
+    color-scheme: light;
+    --background: 245 245 243;
+    --card: 255 255 255;
+    --muted: 242 242 240;
+    --accent: 233 233 230;
+    --border: 229 229 225;
+    --border-forte: 210 210 205;
+    --foreground: 18 18 18;
+    --muted-foreground: 91 91 87;
+    --subtle: 139 139 134;
+    --ink: 20 20 20;
+    --ink-fg: 255 255 255;
+    --marca: 225 6 26;
+    --sys: 30 58 138;
+    --sys-fg: 238 244 255;
+    --pos: 17 115 79;
+    --pos-soft: 229 244 237;
+    --neg: 196 50 31;
+    --neg-soft: 252 236 233;
+    --warn: 154 90 6;
+    --warn-soft: 252 242 223;
+    --info: 44 85 201;
+    --info-soft: 233 239 252;
+    --fundo-janela: 16 16 16;
   }
 
   .dark {
-    --background: 224 45% 7%;
-    --foreground: 210 20% 95%;
-    --card: 224 35% 13%;
-    --card-foreground: 210 20% 95%;
-    --primary: 217 80% 62%;
-    --primary-foreground: 224 45% 8%;
-    --secondary: 222 30% 16%;
-    --secondary-foreground: 210 15% 85%;
-    --muted: 222 30% 15%;
-    --muted-foreground: 218 11% 62%;
-    --accent: 222 30% 19%;
-    --accent-foreground: 210 15% 90%;
-    --destructive: 0 65% 55%;
-    --destructive-foreground: 210 20% 98%;
-    --border: 222 25% 20%;
-    --input: 222 25% 24%;
-    --ring: 217 80% 62%;
+    color-scheme: dark;
+    --background: 11 11 12;
+    --card: 19 19 21;
+    --muted: 25 25 28;
+    --accent: 34 34 38;
+    --border: 36 36 40;
+    --border-forte: 53 53 59;
+    --foreground: 242 242 241;
+    --muted-foreground: 164 164 160;
+    --subtle: 117 117 111;
+    --ink: 242 242 241;
+    --ink-fg: 11 11 12;
+    --marca: 240 40 58;
+    --sys: 31 59 135;
+    --sys-fg: 238 244 255;
+    --pos: 63 196 143;
+    --pos-soft: 18 42 33;
+    --neg: 255 110 90;
+    --neg-soft: 48 24 20;
+    --warn: 240 176 74;
+    --warn-soft: 45 34 16;
+    --info: 124 157 255;
+    --info-soft: 23 30 52;
+    --fundo-janela: 0 0 0;
   }
 
   * {
     @apply border-border;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-family: 'Geist', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    font-feature-settings: 'ss01', 'cv11';
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--marca));
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type='checkbox'] {
+    accent-color: rgb(var(--ink));
+  }
+}
+
+@layer components {
+  /* alto da página, igual ao PageHeader do Napalma */
+  .cabecalho {
+    @apply flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between;
+  }
+  .titulo {
+    @apply text-[22px] font-semibold leading-tight tracking-[-0.025em] md:text-[26px];
+  }
+  .subtitulo {
+    @apply mt-1 text-[13.5px] text-muted-foreground;
+  }
+
+  /* rótulo de seção e cabeçalho de tabela: caixa alta, pequeno, apagado */
+  .rotulo {
+    @apply text-[10.5px] font-semibold uppercase leading-4 tracking-[0.08em] text-subtle;
+  }
+
+  /* linha de filtros: lado a lado no computador, de dois em dois no celular */
+  .filtros {
+    @apply grid grid-cols-2 items-end gap-3 p-4 sm:flex sm:flex-wrap;
+  }
+  .filtros > * {
+    @apply max-sm:!ml-0 max-sm:!w-full max-sm:min-w-0;
+  }
+
+  /* caixas de texto, listas e datas */
+  .campo {
+    @apply w-full rounded-[10px] border border-border bg-card text-[14px] text-foreground shadow-card transition-[border-color,box-shadow] duration-150 placeholder:text-subtle hover:border-border-forte focus:border-foreground/40 focus:outline-none focus:ring-4 focus:ring-foreground/5 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:hover:border-border;
+  }
+
+  /* botões do alto da página: no celular correm para o lado em vez de empilhar */
+  .acoes {
+    @apply -mx-4 flex items-center gap-2 overflow-x-auto px-4 scrollbar-none sm:mx-0 sm:flex-wrap sm:justify-end sm:overflow-visible sm:px-0;
   }
 }
 
 @layer utilities {
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum';
   }
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    @apply rounded-full bg-muted-foreground/30;
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--border-forte)) transparent;
   }
 }

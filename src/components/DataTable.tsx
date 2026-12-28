@@ -1,5 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Filter, Search } from 'lucide-react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Filter, Search } from 'lucide-react';
+import { useCelular } from '@/lib/celular';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -27,12 +28,30 @@ interface DataTableProps<T> {
   selecionadas?: Set<number>;
   rowKey: (row: T) => number | string;
   rodape?: ReactNode;
+  /** Altura máxima da tabela. Sem ela, vai até o fim da janela, para a página não rolar junto. */
   altura?: string;
   /** Ativa filtro estilo Excel (funil) em cada coluna */
   autofiltro?: boolean;
 }
 
 const texto = (v: unknown): string => (v == null ? '' : String(v));
+/** Colunas de foto e de botões: não ordenam, não filtram e têm lugar próprio no cartão do celular */
+const especial = (c: { key: string }) => c.key.startsWith('__');
+
+/** Distância do alto da página até a tabela; muda quando os filtros abrem ou uma faixa aparece acima */
+function useTopo(ref: React.RefObject<HTMLElement>) {
+  const [topo, setTopo] = useState(290);
+  useLayoutEffect(() => {
+    const medir = () => {
+      if (ref.current) setTopo(Math.round(ref.current.getBoundingClientRect().top + window.scrollY));
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(document.body);
+    return () => observador.disconnect();
+  }, [ref]);
+  return topo;
+}
 
 export function DataTable<T extends Record<string, any>>({
   colunas,
@@ -45,7 +64,7 @@ export function DataTable<T extends Record<string, any>>({
   selecionadas,
   rowKey,
   rodape,
-  altura = 'calc(100vh - 300px)',
+  altura,
   autofiltro = false,
 }: DataTableProps<T>) {
   const [filtro, setFiltro] = useState('');
@@ -53,7 +72,10 @@ export function DataTable<T extends Record<string, any>>({
   const [ordem, setOrdem] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null);
   // por coluna: conjunto de valores selecionados (autofiltro). Ausência = sem filtro.
   const [colFiltros, setColFiltros] = useState<Record<string, Set<string>>>({});
-  const [popover, setPopover] = useState<string | null>(null);
+  const [popover, setPopover] = useState<{ key: string; x: number; y: number } | null>(null);
+  const celular = useCelular();
+  const caixa = useRef<HTMLDivElement>(null);
+  const topo = useTopo(caixa);
 
   const valorDe = (row: T, c: Coluna<T>): string => texto(c.valor ? c.valor(row) : row[c.key]);
 
@@ -87,169 +109,257 @@ export function DataTable<T extends Record<string, any>>({
     return resultado;
   }, [dados, filtro, ordem, colunas, colFiltros]);
 
-  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / paginacao));
+  // quantidade e valor à direita; código, ano-mês e texto à esquerda
+  const numericas = useMemo(() => {
+    const amostra = dados.slice(0, 50);
+    return new Set(
+      colunas
+        .filter((c) => !/^(cd_|id$|nr_anomes)/i.test(c.key) && amostra.some((r) => typeof r[c.key] === 'number'))
+        .map((c) => c.key),
+    );
+  }, [dados, colunas]);
+
+  const porPagina = celular ? Math.min(paginacao, 30) : paginacao;
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
   const paginaAtual = Math.min(pagina, totalPaginas - 1);
-  const visiveis = filtrados.slice(paginaAtual * paginacao, (paginaAtual + 1) * paginacao);
+  const visiveis = filtrados.slice(paginaAtual * porPagina, (paginaAtual + 1) * porPagina);
 
   const alternaOrdem = (key: string) => {
     setOrdem((o) => (o?.key === key ? (o.dir === 'asc' ? { key, dir: 'desc' } : null) : { key, dir: 'asc' }));
   };
 
+  const colunaFiltro = popover ? colunas.find((c) => c.key === popover.key) : undefined;
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {busca && (
-        <div className="relative w-72">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <div className="relative sm:w-72">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
           <Input
-            placeholder="Pesquisar..."
+            placeholder="Pesquisar"
             value={filtro}
             onChange={(e) => {
               setFiltro(e.target.value);
               setPagina(0);
             }}
-            className="pl-8"
+            className="pl-9"
           />
         </div>
       )}
 
-      <div className="rounded-md border overflow-auto scrollbar-thin" style={{ maxHeight: altura }}>
-        <table className="w-full caption-bottom text-sm">
-          <thead className="sticky top-0 z-20 bg-secondary">
-            <tr className="border-b">
-              {colunas.map((c) => {
-                const filtroAtivo = (colFiltros[c.key]?.size ?? 0) > 0;
-                const podeFiltrar = autofiltro && !c.key.startsWith('__');
-                return (
-                  <th
-                    key={c.key}
-                    className={cn(
-                      'h-9 whitespace-nowrap px-3 text-left align-middle font-medium text-secondary-foreground',
-                      c.className,
-                    )}
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      <button
-                        type="button"
-                        className={cn('inline-flex items-center gap-1', c.ordenavel !== false && 'cursor-pointer hover:text-foreground')}
-                        onClick={() => c.ordenavel !== false && alternaOrdem(c.key)}
-                      >
-                        {c.titulo}
-                        {c.ordenavel !== false &&
-                          (ordem?.key === c.key ? (
-                            ordem.dir === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
-                          ) : (
-                            <ArrowUpDown className="h-3 w-3 opacity-30" />
-                          ))}
-                      </button>
-                      {podeFiltrar && (
-                        <button
-                          type="button"
-                          title="Filtrar"
-                          className={cn('rounded p-0.5 hover:bg-accent', filtroAtivo ? 'text-primary' : 'text-muted-foreground/60')}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setPopover(popover === c.key ? null : c.key);
-                          }}
-                        >
-                          <Filter className="h-3 w-3" fill={filtroAtivo ? 'currentColor' : 'none'} />
-                        </button>
-                      )}
-                    </span>
-                    {popover === c.key && (
-                      <PopoverFiltro
-                        valores={[...new Set(dados.map((r) => valorDe(r, c)))]}
-                        selecionados={colFiltros[c.key] ?? null}
-                        onAplicar={(sel) => {
-                          setColFiltros((f) => ({ ...f, [c.key]: sel }));
-                          setPagina(0);
-                          setPopover(null);
-                        }}
-                        onFechar={() => setPopover(null)}
-                      />
-                    )}
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-
-          <tbody>
+      <div ref={caixa} className="overflow-hidden rounded-2xl border bg-card shadow-card">
+        {celular ? (
+          <ul className="divide-y">
             {carregando
-              ? Array.from({ length: 8 }).map((_, i) => (
-                  <tr key={i} className="border-b">
-                    {colunas.map((c) => (
-                      <td key={c.key} className="px-3 py-2">
-                        <Skeleton className="h-4 w-full" />
-                      </td>
-                    ))}
-                  </tr>
+              ? Array.from({ length: 5 }).map((_, i) => (
+                  <li key={i} className="space-y-2 p-4">
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-4 w-full" />
+                  </li>
                 ))
-              : visiveis.map((row) => {
-                  const k = rowKey(row);
-                  return (
-                    <tr
-                      key={k}
-                      className={cn(
-                        'border-b transition-colors hover:bg-accent/60 select-none',
-                        (onRowClick || onRowDoubleClick) && 'cursor-pointer',
-                        selecionadas?.has(k as number) && 'bg-primary/10',
-                      )}
-                      onClick={(e) => onRowClick?.(row, e, visiveis)}
-                      onDoubleClick={() => onRowDoubleClick?.(row)}
-                    >
-                      {colunas.map((c) => (
-                        <td key={c.key} className={cn('whitespace-nowrap px-3 py-1.5', c.className)}>
-                          {c.render ? c.render(row) : texto(row[c.key])}
-                        </td>
-                      ))}
-                    </tr>
-                  );
-                })}
-            {!carregando && visiveis.length === 0 && (
-              <tr>
-                <td colSpan={colunas.length} className="h-24 text-center text-muted-foreground">
-                  Nenhum registro encontrado.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <div>
-          {filtrados.length.toLocaleString('pt-BR')} registro(s)
-          {Object.values(colFiltros).some((s) => s?.size) && (
-            <button className="ml-2 text-primary hover:underline" onClick={() => setColFiltros({})}>
-              limpar filtros de coluna
-            </button>
-          )}
-          {rodape}
-        </div>
-        {totalPaginas > 1 && (
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" disabled={paginaAtual === 0} onClick={() => setPagina(paginaAtual - 1)}>
-              <ChevronLeft />
-            </Button>
-            <span>
-              {paginaAtual + 1} / {totalPaginas}
-            </span>
-            <Button variant="outline" size="icon" disabled={paginaAtual >= totalPaginas - 1} onClick={() => setPagina(paginaAtual + 1)}>
-              <ChevronRight />
-            </Button>
+              : visiveis.map((row) => (
+                  <LinhaCelular
+                    key={rowKey(row)}
+                    row={row}
+                    colunas={colunas}
+                    aoAbrir={onRowDoubleClick || onRowClick ? (e) => (onRowDoubleClick ? onRowDoubleClick(row) : onRowClick?.(row, e, visiveis)) : undefined}
+                  />
+                ))}
+          </ul>
+        ) : (
+          <div className="overflow-auto scrollbar-thin" style={{ maxHeight: altura ?? `max(320px, calc(100vh - ${topo + 78}px))` }}>
+            <table className="w-full caption-bottom text-[13px]">
+              <thead className="sticky top-0 z-20 bg-card shadow-[inset_0_-1px_0_rgb(var(--border))]">
+                <tr>
+                  {colunas.map((c) => {
+                    const filtroAtivo = (colFiltros[c.key]?.size ?? 0) > 0;
+                    const ordenavel = c.ordenavel !== false;
+                    const ativa = ordem?.key === c.key;
+                    return (
+                      <th
+                        key={c.key}
+                        aria-sort={ativa ? (ordem.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                        className={cn('rotulo h-10 whitespace-nowrap px-3 align-middle first:pl-4 last:pr-4', numericas.has(c.key) ? 'text-right' : 'text-left', c.className)}
+                      >
+                        <span className="inline-flex items-center gap-1">
+                          {ordenavel ? (
+                            <button
+                              type="button"
+                              className={cn('inline-flex items-center gap-1 uppercase tracking-[0.08em] transition-colors hover:text-foreground', ativa && 'text-foreground')}
+                              onClick={() => alternaOrdem(c.key)}
+                            >
+                              {c.titulo.replace(/_/g, ' ')}
+                              {ativa && (ordem.dir === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+                            </button>
+                          ) : (
+                            c.titulo
+                          )}
+                          {autofiltro && !especial(c) && (
+                            <button
+                              type="button"
+                              title="Filtrar"
+                              aria-label={`Filtrar ${c.titulo}`}
+                              className={cn('rounded p-0.5 transition-colors hover:bg-accent hover:text-foreground', filtroAtivo ? 'text-foreground' : 'text-border-forte')}
+                              onClick={(e) => {
+                                const r = e.currentTarget.getBoundingClientRect();
+                                setPopover(popover?.key === c.key ? null : { key: c.key, x: Math.max(8, Math.min(r.left, window.innerWidth - 264)), y: r.bottom + 6 });
+                              }}
+                            >
+                              <Filter className="h-3 w-3" fill={filtroAtivo ? 'currentColor' : 'none'} />
+                            </button>
+                          )}
+                        </span>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+
+              <tbody className="tabular">
+                {carregando
+                  ? Array.from({ length: 8 }).map((_, i) => (
+                      <tr key={i} className="border-b last:border-0">
+                        {colunas.map((c) => (
+                          <td key={c.key} className="px-3 py-2.5 first:pl-4 last:pr-4">
+                            <Skeleton className="h-4 w-full" />
+                          </td>
+                        ))}
+                      </tr>
+                    ))
+                  : visiveis.map((row) => {
+                      const k = rowKey(row);
+                      const marcada = selecionadas?.has(k as number);
+                      return (
+                        <tr
+                          key={k}
+                          className={cn(
+                            'select-none border-b transition-colors last:border-0',
+                            marcada ? 'bg-info-soft' : 'hover:bg-muted',
+                            (onRowClick || onRowDoubleClick) && 'cursor-pointer',
+                          )}
+                          onClick={(e) => onRowClick?.(row, e, visiveis)}
+                          onDoubleClick={() => onRowDoubleClick?.(row)}
+                        >
+                          {colunas.map((c) => (
+                            <td
+                              key={c.key}
+                              className={cn('max-w-[320px] truncate whitespace-nowrap px-3 py-2 first:pl-4 last:pr-4', numericas.has(c.key) && 'text-right', c.className)}
+                            >
+                              {c.render ? c.render(row) : texto(row[c.key])}
+                            </td>
+                          ))}
+                        </tr>
+                      );
+                    })}
+              </tbody>
+            </table>
           </div>
         )}
+        {!carregando && visiveis.length === 0 && (
+          <p className="px-4 py-12 text-center text-[13.5px] text-muted-foreground">Nenhum registro encontrado.</p>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-4 py-2.5 text-[12.5px] text-muted-foreground tabular">
+          <div>
+            {filtrados.length.toLocaleString('pt-BR')} {filtrados.length === 1 ? 'registro' : 'registros'}
+            {Object.values(colFiltros).some((s) => s?.size) && (
+              <button className="ml-2 font-medium text-foreground underline underline-offset-2" onClick={() => setColFiltros({})}>
+                Limpar filtros de coluna
+              </button>
+            )}
+            {rodape}
+          </div>
+          {totalPaginas > 1 && (
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Página anterior" disabled={paginaAtual === 0} onClick={() => setPagina(paginaAtual - 1)}>
+                <ChevronLeft />
+              </Button>
+              <span>
+                {paginaAtual + 1} de {totalPaginas}
+              </span>
+              <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Próxima página" disabled={paginaAtual >= totalPaginas - 1} onClick={() => setPagina(paginaAtual + 1)}>
+                <ChevronRight />
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
+
+      {popover && colunaFiltro && (
+        <PopoverFiltro
+          key={popover.key}
+          x={popover.x}
+          y={popover.y}
+          valores={[...new Set(dados.map((r) => valorDe(r, colunaFiltro)))]}
+          selecionados={colFiltros[popover.key]?.size ? colFiltros[popover.key] : null}
+          onAplicar={(sel) => {
+            setColFiltros((f) => ({ ...f, [popover.key]: sel }));
+            setPagina(0);
+            setPopover(null);
+          }}
+          onFechar={() => setPopover(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/** Linha no celular: as duas primeiras colunas no alto, seis em duas colunas e o resto em "Ver tudo". Toque abre a edição. */
+function LinhaCelular<T extends Record<string, any>>({ row, colunas, aoAbrir }: { row: T; colunas: Coluna<T>[]; aoAbrir?: (e: React.MouseEvent) => void }) {
+  const [tudo, setTudo] = useState(false);
+  const foto = colunas.find((c) => c.key === '__foto');
+  const acoes = colunas.find((c) => c.key === '__acoes');
+  const [titulo, destaque, ...demais] = colunas.filter((c) => !especial(c));
+  const valor = (c: Coluna<T>) => {
+    const v = c.render ? c.render(row) : texto(row[c.key]);
+    return v === '' || v == null ? '—' : v;
+  };
+  return (
+    <li className={cn('p-4', aoAbrir && 'cursor-pointer active:bg-muted')} onClick={aoAbrir}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          {foto?.render?.(row)}
+          <p className="truncate text-[14px] font-semibold tabular">{titulo && valor(titulo)}</p>
+        </div>
+        {destaque && <div className="shrink-0 text-[13px] text-muted-foreground">{valor(destaque)}</div>}
+      </div>
+      {demais.length > 0 && (
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
+          {(tudo ? demais : demais.slice(0, 6)).map((c) => (
+            <div key={c.key} className="min-w-0">
+              <dt className="rotulo truncate">{c.titulo.replace(/_/g, ' ')}</dt>
+              <dd className={cn('text-[13px] tabular', tudo ? 'break-words' : 'truncate')}>{valor(c)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {(demais.length > 6 || acoes) && (
+        <div className="mt-2 flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
+          {demais.length > 6 ? (
+            <button type="button" className="py-1 text-[12.5px] font-medium text-muted-foreground" onClick={() => setTudo((v) => !v)}>
+              {tudo ? 'Ver menos' : 'Ver tudo'}
+            </button>
+          ) : (
+            <span />
+          )}
+          {acoes?.render?.(row)}
+        </div>
+      )}
+    </li>
   );
 }
 
 /** Popover de autofiltro (estilo Excel): busca + checkboxes dos valores distintos */
 function PopoverFiltro({
+  x,
+  y,
   valores,
   selecionados,
   onAplicar,
   onFechar,
 }: {
+  x: number;
+  y: number;
   valores: string[];
   selecionados: Set<string> | null;
   onAplicar: (sel: Set<string>) => void;
@@ -270,24 +380,24 @@ function PopoverFiltro({
     <>
       <div className="fixed inset-0 z-30" onClick={onFechar} />
       <div
-        className="absolute left-0 top-full z-40 mt-1 w-60 rounded-md border bg-card p-2 shadow-lg"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed z-40 flex w-64 flex-col rounded-xl border bg-card p-3 shadow-overlay"
+        style={{ left: x, top: Math.max(8, Math.min(y, window.innerHeight - 340)) }}
       >
         <Input
           autoFocus
-          placeholder="Buscar valor..."
+          placeholder="Buscar valor"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           className="mb-2 h-8"
         />
-        <div className="mb-2 flex gap-2 text-xs">
-          <button className="text-primary hover:underline" onClick={() => setSel(new Set(ordenados))}>Todos</button>
-          <button className="text-primary hover:underline" onClick={() => setSel(new Set())}>Nenhum</button>
-          <button className="text-primary hover:underline" onClick={() => setSel(new Set(visiveis))}>Só visíveis</button>
+        <div className="mb-2 flex gap-3 text-[12px] font-medium text-muted-foreground">
+          <button className="hover:text-foreground" onClick={() => setSel(new Set(ordenados))}>Todos</button>
+          <button className="hover:text-foreground" onClick={() => setSel(new Set())}>Nenhum</button>
+          <button className="hover:text-foreground" onClick={() => setSel(new Set(visiveis))}>Só visíveis</button>
         </div>
         <div className="max-h-56 space-y-0.5 overflow-y-auto scrollbar-thin">
           {visiveis.map((v) => (
-            <label key={v} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-sm hover:bg-accent">
+            <label key={v} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-[13px] hover:bg-muted">
               <input
                 type="checkbox"
                 className="h-3.5 w-3.5"
@@ -304,7 +414,7 @@ function PopoverFiltro({
               <span className="truncate" title={rotulo(v)}>{rotulo(v)}</span>
             </label>
           ))}
-          {visiveis.length === 0 && <p className="px-1 py-2 text-xs text-muted-foreground">Nenhum valor.</p>}
+          {visiveis.length === 0 && <p className="px-1 py-2 text-[12.5px] text-muted-foreground">Nenhum valor.</p>}
         </div>
         <div className="mt-2 flex justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={onFechar}>Cancelar</Button>

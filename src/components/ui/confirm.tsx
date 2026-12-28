@@ -64,14 +64,14 @@ export function ConfirmHost() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {destrutiva ? (
-                <AlertTriangle className="h-5 w-5 text-destructive" />
+                <AlertTriangle className="h-5 w-5 text-neg" />
               ) : (
-                <HelpCircle className="h-5 w-5 text-primary" />
+                <HelpCircle className="h-5 w-5 text-subtle" />
               )}
               {estado.titulo ?? 'Confirmação'}
             </DialogTitle>
           </DialogHeader>
-          <div className="whitespace-pre-line text-sm text-muted-foreground">{estado.mensagem}</div>
+          <div className="whitespace-pre-line text-[14px] leading-6 text-muted-foreground">{estado.mensagem}</div>
           <DialogFooter>
             {!estado.somenteOk && (
               <Button variant="outline" onClick={() => fechar(false)}>

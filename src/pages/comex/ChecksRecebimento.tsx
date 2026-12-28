@@ -79,10 +79,9 @@ export default function ChecksRecebimento() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="cabecalho">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Checks de Recebimento</h1>
-          <p className="text-sm text-muted-foreground">Auditorias de consistência entre Sysplan, SAP e Comex</p>
+          <h1 className="titulo">Checks de Recebimento</h1>
         </div>
         {podeEditar('checks_recebimento') && (
           <>
@@ -98,7 +97,7 @@ export default function ChecksRecebimento() {
       </div>
 
       <Tabs value={aba} onValueChange={setAba}>
-        <TabsList className="flex-wrap">
+        <TabsList>
           <TabsTrigger value="mb51">Divergências MB51</TabsTrigger>
           {CHECKS.map((c, i) => (
             <TabsTrigger key={c.id} value={c.id}>

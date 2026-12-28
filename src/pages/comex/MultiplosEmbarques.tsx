@@ -104,7 +104,7 @@ export default function MultiplosEmbarques() {
     {
       key: 'cd_pedido_sap_ajuste',
       titulo: 'Pedido Ajustado',
-      render: (r) => (ehPendente(r) ? <span className="text-destructive">— pendente —</span> : r.cd_pedido_sap_ajuste),
+      render: (r) => (ehPendente(r) ? <span className="text-neg">— pendente —</span> : r.cd_pedido_sap_ajuste),
     },
   ];
 
@@ -116,15 +116,15 @@ export default function MultiplosEmbarques() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="cabecalho">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Múltiplos Embarques</h1>
-          <p className="text-sm text-muted-foreground">
-            Pedidos SAP com mais de um embarque — informe o pedido ajustado por embarque
+          <h1 className="titulo">Múltiplos Embarques</h1>
+          <p className="subtitulo">
+            Pedidos SAP com mais de um embarque. Clique na linha para informar o pedido ajustado.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <label className="mr-2 flex items-center gap-2 text-sm">
+        <div className="acoes">
+          <label className="mr-2 flex shrink-0 items-center gap-2 whitespace-nowrap text-[13.5px]">
             <input type="checkbox" className="h-4 w-4" checked={soPendentes} onChange={(e) => setSoPendentes(e.target.checked)} />
             Somente pendentes ({totalPendentes})
           </label>
@@ -149,13 +149,13 @@ export default function MultiplosEmbarques() {
 
       {editavel && selecionada && (
         <Card>
-          <CardContent className="flex flex-wrap items-end gap-3 p-3">
-            <div><Label>Linha</Label><Input value={selecionada.codigo} disabled className="w-24" /></div>
-            <div><Label>Pedido Original</Label><Input value={selecionada.cd_pedido_sap ?? ''} disabled className="w-40" /></div>
-            <div><Label>Embarque</Label><Input value={selecionada.cd_embarque ?? ''} disabled className="w-40" /></div>
+          <CardContent className="filtros sm:p-4">
+            <div><Label>Linha</Label><Input value={selecionada.codigo} disabled className="sm:w-24" /></div>
+            <div><Label>Pedido Original</Label><Input value={selecionada.cd_pedido_sap ?? ''} disabled className="sm:w-40" /></div>
+            <div><Label>Embarque</Label><Input value={selecionada.cd_embarque ?? ''} disabled className="sm:w-40" /></div>
             <div>
               <Label>Pedido SAP Ajustado</Label>
-              <SearchInput value={pedidoAjuste} onChange={(e) => setPedidoAjuste(e.target.value)} onClear={() => setPedidoAjuste('')} className="w-48" />
+              <SearchInput value={pedidoAjuste} onChange={(e) => setPedidoAjuste(e.target.value)} onClear={() => setPedidoAjuste('')} className="sm:w-48" />
             </div>
             <Button loading={salvar.isPending} onClick={() => salvar.mutate()}>
               <Save /> Salvar

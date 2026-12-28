@@ -121,21 +121,21 @@ export default function CadastroPDV() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Cadastro de PDV</h1>
-        <p className="text-sm text-muted-foreground">
-          Vínculo de lojas SAP a PDVs. Base atualizável via Administração → Importações.
+        <h1 className="titulo">Cadastro de PDV</h1>
+        <p className="subtitulo">
+          Vínculo das lojas do SAP com os PDVs
         </p>
       </div>
 
       <Card>
-        <CardContent className="flex flex-wrap items-end gap-2 p-3">
+        <CardContent className="filtros sm:p-4">
           {(['canal', 'tipo', 'estado', 'cidade', 'bairro', 'franqueado', 'loja', 'sap'] as const).map((k) => (
             <div key={k} className="w-32">
               <Label className="capitalize">{k === 'sap' ? 'CD SAP' : k}</Label>
               <Input value={(filtros as any)[k]} onChange={(e) => setF(k, e.target.value)} />
             </div>
           ))}
-          <label className="mb-2 flex items-center gap-2 text-sm">
+          <label className="flex h-9 items-center gap-2 text-[13.5px]">
             <input
               type="checkbox"
               checked={filtros.pendentes}
@@ -156,7 +156,7 @@ export default function CadastroPDV() {
         carregando={isLoading}
         rowKey={(r) => r.cd_sap}
         onRowDoubleClick={(r) => editavel && setVinculo({ cd_sap: r.cd_sap, id_pdv: r.id_pdv ? String(r.id_pdv) : '' })}
-        rodape={<span className="ml-2">duplo clique para vincular</span>}
+        rodape={<span className="ml-2 max-sm:hidden">Duplo clique vincula</span>}
       />
 
       {vinculo && (

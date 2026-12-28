@@ -24,6 +24,9 @@ deste arquivo:
 - as tabelas ficam no schema `sysplan` do banco do Napalma. A migração que vale é a do repositório Painel-BI
   (`20261228120000_sysplan_area`); as de `supabase/` daqui são do projeto antigo;
 - `scripts/` (carga do Access) ainda aponta para o projeto antigo e será adaptado na etapa da carga;
+- não há menu nem topo aqui: são do Napalma. O site abre num quadro dentro da página `/sysplan` (`src/lib/napalma.tsx`).
+  Tela nova entra em `src/App.tsx` e no menu do Napalma (`NAV_SYSPLAN`);
+- fonte, cores e medidas são as do Napalma (`src/index.css`); o tema claro ou escuro também vem de lá;
 - detalhes em `CONTEXTO_SYSPLAN.md`, no repositório Painel-BI.
 
 ## 📌 O que é o site 
@@ -110,7 +113,7 @@ docs/               contexto da aplicação e análise do legado
 public/             assets estáticos (favicon)
 src/
   components/       UI (shadcn-style) + DataTable genérica + layout
-  context/          Auth (sessão, perfil, permissões) e tema claro/escuro
+  context/          Auth (sessão, perfil, permissões)
   lib/              cliente Supabase, regras de negócio, exportações, imagem, parser de PI
   pages/            compras, followup, comex, pi, pdv, design, admin
   services/         hooks de dados (combos, grupos, essentials, compradores)

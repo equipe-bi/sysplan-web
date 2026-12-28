@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { abrirForaDoQuadro, enderecoAtual } from '@/lib/napalma';
 
 /**
  * Os dados passam pelo Napalma (/api/sysplan): o navegador não recebe chave nem token. O login é o do Napalma, em
@@ -11,7 +12,7 @@ let saindo = false;
 export function irParaLogin() {
   if (saindo) return;
   saindo = true;
-  window.location.assign(`/login?voltar=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  abrirForaDoQuadro(`/login?voltar=${encodeURIComponent(enderecoAtual())}`);
 }
 
 /** fetch para o Napalma: 401 = a sessão terminou */

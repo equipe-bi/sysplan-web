@@ -2,10 +2,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
-// O site abre em napalma.com/sysplan: os arquivos saem em dist/sysplan e o Napalma os busca no mesmo caminho.
+// O site abre no miolo de napalma.com/sysplan: os arquivos saem em dist/sysplan/app e o Napalma os busca no mesmo caminho.
 export default defineConfig({
-  base: '/sysplan/',
-  build: { outDir: 'dist/sysplan', emptyOutDir: true },
+  base: '/sysplan/app/',
+  build: { outDir: 'dist/sysplan/app', emptyOutDir: true },
   plugins: [react()],
   resolve: {
     alias: {

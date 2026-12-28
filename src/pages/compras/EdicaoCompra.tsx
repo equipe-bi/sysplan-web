@@ -293,15 +293,15 @@ export function EdicaoCompra({
     <Dialog open onOpenChange={(o) => !o && onFechar(false)}>
       <DialogContent className="max-w-[1340px] w-[97vw]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-3 text-base">
-            {novo ? 'Nova Compra' : `Edição de Compra — CD ${cdCompra}`}
+          <DialogTitle className="flex items-center gap-3">
+            {novo ? 'Nova Compra' : `Compra ${cdCompra}`}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* Coluna 1 */}
           <div className="space-y-2">
-            <Bloco titulo="Classificação" cor="ambar">
+            <Bloco titulo="Classificação">
               {Combo({ campo: 'dc_status', label: 'Status', tipo: 'STATUS' })}
               {Combo({ campo: 'dc_canal', label: 'Canal', tipo: 'CANAL' })}
               <CampoLinha label="Grupo">
@@ -325,7 +325,7 @@ export function EdicaoCompra({
               {Combo({ campo: 'dc_formato', label: 'Formato', tipo: 'FORMATO', grupoCombo: cdGrupo })}
               {Combo({ campo: 'dc_sexo', label: 'Sexo', tipo: 'SEXO' })}
             </Bloco>
-            <Bloco titulo="Produto" cor="ciano">
+            <Bloco titulo="Produto">
               {Fixo({ label: 'Grupo Plan', valor: form.dc_grupo_planejamento })}
               {Combo({ campo: 'dc_segmentacao', label: 'Segmentação', tipo: 'SEGMENTACAO' })}
               <CampoLinha label="Linha">
@@ -354,7 +354,7 @@ export function EdicaoCompra({
 
           {/* Coluna 2 */}
           <div className="space-y-2">
-            <Bloco titulo="Valores" cor="violeta">
+            <Bloco titulo="Valores">
               {Numero({ campo: 'nr_quantidade', label: 'Quantidade' })}
               {Numero({ campo: 'nr_fob_negociado', label: 'Fob Negociado' })}
               {Fixo({ label: 'Total FOB', valor: formatNumber(totalFob) })}
@@ -362,7 +362,7 @@ export function EdicaoCompra({
               {Numero({ campo: 'nr_preco_varejo', label: 'Preço Varejo' })}
               {Fixo({ label: 'Margem', valor: formatPercent(margem) })}
             </Bloco>
-            <Bloco titulo="Fornecedor" cor="verde">
+            <Bloco titulo="Fornecedor">
               {Combo({ campo: 'dc_fornecedor', label: 'Fornecedor', tipo: 'FORNECEDOR' })}
               {Texto({ campo: 'cd_pedido_fornecedor', label: 'PI' })}
               {Texto({ campo: 'cd_material_fornecedor', label: 'Ref Fornecedor' })}
@@ -370,7 +370,7 @@ export function EdicaoCompra({
               {Texto({ campo: 'cd_material_pai', label: 'Material Pai' })}
             </Bloco>
             {GRUPOS_RELOGIO.includes(form.dc_grupo ?? '') ? (
-              <Bloco titulo="Relógios" cor="rosa">
+              <Bloco titulo="Relógios">
                 {/* Tipo Pulseira — combo TIPO PULSEIRA */}
                 <CampoLinha label="Tipo Pulseira">
                   <Select className={CTRL} value={form.dc_tipo_pulseira ?? ''} onChange={(e) => set('dc_tipo_pulseira', e.target.value)} placeholder="" options={opcoes('TIPO PULSEIRA', cdGrupo)} />
@@ -414,7 +414,7 @@ export function EdicaoCompra({
                 </CampoLinha>
               </Bloco>
             ) : (
-              <Bloco titulo="Infos" cor="rosa">
+              <Bloco titulo="Infos">
                 {/* Info 7 foi unificado no campo Gaveta (comum a todos os grupos) */}
                 {infos.slice(0, 6).map((lbl, i) => {
                   const campo = `dc_info${i + 1}` as keyof Compra;
@@ -443,7 +443,7 @@ export function EdicaoCompra({
 
           {/* Coluna 3 */}
           <div className="space-y-2">
-            <Bloco titulo="Datas / Logística" cor="marrom">
+            <Bloco titulo="Datas / Logística">
               {Data({ campo: 'dt_delivery', label: 'Delivery' })}
               {Data({ campo: 'dt_revised_delivery', label: 'Revised Deliv.' })}
               {Combo({ campo: 'dc_modal', label: 'Modal', tipo: 'MODAL', grupoCombo: cdGrupo })}
@@ -461,16 +461,16 @@ export function EdicaoCompra({
               )}
               {Fixo({ label: 'Lead Time', valor: leadTime })}
             </Bloco>
-            <Bloco titulo="Follow-up / Comex" cor="cinza">
+            <Bloco titulo="Follow-up / Comex">
               {Fixo({ label: 'Status Comex', valor: fupGeral?.status_calc ?? '' })}
               {Fixo({ label: 'Processo', valor: fupGeral?.processo_calc ?? '' })}
               {Fixo({ label: 'Embarque', valor: formatDate(fupGeral?.embarque_calc ?? fupGeral?.prev_embarque_calc) })}
               {Fixo({ label: 'Atraque', valor: formatDate(fupGeral?.atraque_calc ?? fupGeral?.prev_atraque_calc) })}
               {Combo({ campo: 'dc_fup_produto', label: 'FUP Produto', tipo: 'FUP PRODUTO' })}
             </Bloco>
-            <Bloco titulo="Observações" cor="cinza">
+            <Bloco titulo="Observações">
               <Textarea
-                className="min-h-[88px] text-xs"
+                className="min-h-[88px] text-[13px]"
                 value={form.dc_observacao ?? ''}
                 onChange={(e) => set('dc_observacao', e.target.value)}
               />
@@ -479,19 +479,19 @@ export function EdicaoCompra({
 
           {/* Coluna 4: foto e cores */}
           <div className="space-y-2">
-            <Bloco titulo="Foto" cor="cinza">
+            <Bloco titulo="Foto">
               <FotoInline refFornecedor={form.cd_material_fornecedor ?? null} altura={170} permitirUpload deferir onPendenteChange={setFotoPendente} />
-              <p className="truncate text-center text-[10px] text-muted-foreground">{form.cd_material_fornecedor}</p>
+              <p className="truncate text-center text-[12px] text-muted-foreground">{form.cd_material_fornecedor}</p>
             </Bloco>
-            <Bloco titulo="Cores (Pedido SAP)" cor="cinza">
-              <div className="max-h-40 overflow-y-auto scrollbar-thin text-xs">
+            <Bloco titulo="Cores (Pedido SAP)">
+              <div className="max-h-40 overflow-y-auto scrollbar-thin text-[12.5px]">
                 {coresSap && coresSap.length > 0 ? (
                   <table className="w-full">
                     <thead>
                       <tr className="text-left text-muted-foreground">
-                        <th className="pr-1 font-medium">SKU</th>
-                        <th className="pr-1 font-medium">COR1</th>
-                        <th className="font-medium">COR2</th>
+                        <th className="rotulo pb-1 pr-1">SKU</th>
+                        <th className="rotulo pb-1 pr-1">COR1</th>
+                        <th className="rotulo pb-1">COR2</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -514,7 +514,7 @@ export function EdicaoCompra({
 
         {/* Rodapé: Essential + Aprovação Cor + Salvar */}
         <div className="flex flex-wrap items-end gap-3 border-t pt-3">
-          <div className="flex min-w-72 flex-1 items-end gap-1">
+          <div className="flex min-w-0 basis-full items-end gap-1 sm:min-w-72 sm:flex-1 sm:basis-auto">
             <div className="flex-1">
               <Label>Essential</Label>
               <Select
@@ -531,7 +531,7 @@ export function EdicaoCompra({
                 ))}
               </Select>
             </div>
-            <Button variant="outline" size="icon" className="h-7 w-7" disabled={form.dc_linha !== 'ESSENTIAL'} onClick={buscarEssential} title="Buscar Essential por Material/Ref">
+            <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" disabled={form.dc_linha !== 'ESSENTIAL'} onClick={buscarEssential} title="Buscar Essential por Material/Ref">
               <Search className="h-3.5 w-3.5" />
             </Button>
           </div>

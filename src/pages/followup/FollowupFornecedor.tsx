@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as XLSX from 'xlsx';
-import { CheckCheck, FileDown, FileUp, PlayCircle, RefreshCw } from 'lucide-react';
+import { FileDown, FileUp, PlayCircle, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase, fetchAll, fetchPaginasParalelo } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -573,12 +573,11 @@ export default function FollowupFornecedor() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="cabecalho">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Follow-up Fornecedor</h1>
-          <p className="text-sm text-muted-foreground">Cobrança e avaliação de status junto aos fornecedores</p>
+          <h1 className="titulo">Follow-up Fornecedor</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="acoes">
           <Button variant="outline" onClick={() => refetch()}>
             <RefreshCw /> Atualizar
           </Button>
@@ -624,9 +623,9 @@ export default function FollowupFornecedor() {
           <div className="w-56">
             <Label>Situação</Label>
             <Select value={status} onChange={(e) => setStatus(e.target.value as StatusFiltro)}>
-              <option value="SEM_RESPOSTA">ULTIMO FOLLOW - AGUARD RESPOSTA</option>
-              <option value="COM_RESPOSTA">ULTIMO FOLLOW - COM RESPOSTA</option>
-              <option value="">TODOS</option>
+              <option value="SEM_RESPOSTA">Aguardando resposta</option>
+              <option value="COM_RESPOSTA">Com resposta</option>
+              <option value="">Todos</option>
             </Select>
           </div>
           <div className="w-44">
@@ -657,7 +656,7 @@ export default function FollowupFornecedor() {
         carregando={isLoading}
         rowKey={(r) => r.cd_follow_forn}
         onRowDoubleClick={(r) => setAvaliacao(r)}
-        rodape={<span className="ml-2 inline-flex items-center gap-1"><CheckCheck className="h-3 w-3" /> duplo clique para avaliar</span>}
+        rodape={<span className="ml-2 max-sm:hidden">Duplo clique avalia</span>}
       />
 
       {avaliacao && (

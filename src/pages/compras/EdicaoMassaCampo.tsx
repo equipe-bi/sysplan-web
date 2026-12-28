@@ -144,10 +144,10 @@ export function EdicaoMassaCampo({
 
   if (!grupoUnico) {
     return (
-      <div className="ml-auto flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-2 text-sm">
-        <TriangleAlert className="h-4 w-4 text-destructive" />
+      <div className="flex items-center gap-2 rounded-xl bg-neg-soft px-3 py-2 text-[13px]">
+        <TriangleAlert className="h-4 w-4 text-neg" />
         <span>
-          Edição em massa exige linhas do <b>mesmo grupo</b> — a seleção tem {grupos.length} grupos ({grupos.join(', ')}).
+          Edição em massa exige linhas do <b>mesmo grupo</b>. A seleção tem {grupos.length} grupos ({grupos.join(', ')}).
         </span>
         <Button variant="ghost" size="icon" className="h-7 w-7" title="Limpar seleção" onClick={onLimparSelecao}>
           <X />
@@ -157,7 +157,7 @@ export function EdicaoMassaCampo({
   }
 
   return (
-    <div className="ml-auto flex flex-wrap items-end gap-2 rounded-md border border-primary/40 bg-primary/5 p-2">
+    <div className="flex flex-wrap items-end gap-2 rounded-2xl border bg-card p-4 shadow-card">
       <div>
         <Label className="flex items-center gap-1">
           <PencilRuler className="h-3 w-3" /> Edição em massa ({selecionadas.size} linhas · {grupoUnico})

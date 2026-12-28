@@ -9,8 +9,6 @@ interface AuthState {
   isAdmin: boolean;
   podeVer: (tela: string) => boolean;
   podeEditar: (tela: string) => boolean;
-  /** volta para o Napalma (a sessão é a mesma) */
-  sair: () => Promise<void>;
   registraLog: (transacao: string, item?: number, anterior?: string, atual?: string, campo?: string) => void;
 }
 
@@ -53,11 +51,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const podeEditar = (tela: string) =>
     isAdmin || permissoes.some((p) => p.tela_codigo === tela && p.pode_editar);
 
-  const sair = async () => {
-    await supabase.rpc('fn_registra_transacao', { p_transacao: 'Saida' });
-    window.location.assign('/');
-  };
-
   const registraLog = (transacao: string, item = 0, anterior = '', atual = '', campo = '') => {
     supabase
       .rpc('fn_registra_transacao', {
@@ -72,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ usuario, permissoes, carregando, isAdmin, podeVer, podeEditar, sair, registraLog }}
+      value={{ usuario, permissoes, carregando, isAdmin, podeVer, podeEditar, registraLog }}
     >
       {children}
     </AuthContext.Provider>

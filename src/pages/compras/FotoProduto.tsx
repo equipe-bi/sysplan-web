@@ -39,11 +39,11 @@ export function Imagem({
   if (!url || erro) {
     return (
       <div
-        className={cn('flex w-full flex-col items-center justify-center gap-1 rounded-md border text-muted-foreground', className)}
+        className={cn('flex w-full flex-col items-center justify-center gap-1 rounded-xl border text-subtle', className)}
         style={{ height: altura }}
       >
         <ImageOff className="h-5 w-5" />
-        <span className="text-[10px]">Sem foto</span>
+        <span className="text-[12px]">Sem foto</span>
       </div>
     );
   }
@@ -52,7 +52,7 @@ export function Imagem({
       key={url}
       src={url}
       alt={refFornecedor}
-      className={cn('w-full rounded-md border object-contain', className)}
+      className={cn('w-full rounded-xl border bg-white object-contain', className)}
       style={{ maxHeight: altura }}
       onError={() => setErro(true)}
     />
@@ -165,14 +165,14 @@ export function FotoInline({
     <div className="space-y-1">
       <Imagem url={previewPendente ?? url} refFornecedor={refFornecedor ?? ''} altura={altura} />
       {pendente && (
-        <p className="text-center text-[10px] font-medium text-primary">Foto será enviada ao salvar</p>
+        <p className="text-center text-[12px] font-medium">Foto será enviada ao salvar</p>
       )}
       {permitirUpload && (
         <div className="flex gap-1">
           <Button
             variant="outline"
             size="sm"
-            className="h-6 flex-1 text-xs"
+            className="h-8 flex-1"
             loading={enviando}
             disabled={!refFornecedor}
             onClick={() => fileRef.current?.click()}
@@ -183,7 +183,7 @@ export function FotoInline({
             <Button
               variant="outline"
               size="sm"
-              className="h-6 text-xs text-destructive"
+              className="h-8 text-neg"
               loading={excluindo}
               onClick={excluir}
               title={pendente ? 'Cancelar foto' : 'Excluir foto'}
@@ -213,7 +213,7 @@ export function FotoCabecalho({ refFornecedor }: { refFornecedor: string | null 
   const { data: url } = useFotoProduto(refFornecedor);
   if (!refFornecedor) return null;
   return (
-    <div className="flex items-center gap-2 rounded-md border bg-card px-2 py-1 shadow-sm">
+    <div className="flex items-center gap-2 rounded-xl border bg-card px-2 py-1 shadow-card">
       <Imagem url={url} refFornecedor={refFornecedor} altura={56} className="w-20" />
       <span className="max-w-28 truncate text-xs text-muted-foreground" title={refFornecedor}>
         {refFornecedor}

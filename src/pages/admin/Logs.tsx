@@ -56,14 +56,11 @@ export default function AdminLogs() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-end justify-between">
+      <div className="cabecalho">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Logs</h1>
-          <p className="text-sm text-muted-foreground">
-            Auditoria completa — login, alterações, exclusões, importações e exportações
-          </p>
+          <h1 className="titulo">Logs</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="acoes">
           <Button variant="outline" onClick={() => refetch()}><RefreshCw /> Atualizar</Button>
           <Button
             variant="outline"
@@ -75,7 +72,7 @@ export default function AdminLogs() {
       </div>
 
       <Card>
-        <CardContent className="flex flex-wrap items-end gap-3 p-3">
+        <CardContent className="filtros sm:p-4">
           <div className="w-72">
             <Label>Tipo de transação</Label>
             <Select value={tipo} onChange={(e) => setTipo(e.target.value)} placeholder="Todas" options={TIPOS} />

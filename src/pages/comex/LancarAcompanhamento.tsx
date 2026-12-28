@@ -191,11 +191,11 @@ export default function LancarAcompanhamento() {
 
   const isValido = /^\d{6}$/.test(anoMesBusca);
 
-  const kpiCard = (label: StatusPreench, cor: string) => (
+  const kpiCard = (label: StatusPreench) => (
     <button key={label} onClick={() => setKpiSel(kpiSel === label ? '' : label)}>
-      <div className={cn('rounded-md border px-4 py-2 text-left transition-colors', kpiSel === label && 'ring-2 ring-primary', cor)}>
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="text-2xl font-bold">{formatNumber(kpis.get(label) ?? 0, 0)}</p>
+      <div className={cn('h-full rounded-2xl border bg-card px-4 py-3 text-left shadow-card transition-colors hover:border-border-forte', kpiSel === label && 'border-foreground hover:border-foreground')}>
+        <p className="rotulo truncate">{label}</p>
+        <p className="mt-1 text-[22px] font-bold leading-7 tracking-[-0.03em] tabular">{formatNumber(kpis.get(label) ?? 0, 0)}</p>
       </div>
     </button>
   );
@@ -203,9 +203,9 @@ export default function LancarAcompanhamento() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Lançar no Follow-up Agente de Carga</h1>
-        <p className="text-sm text-muted-foreground">
-          Filtre pelo AnoMês do Revised Delivery e lance no Followup Agente de Carga (check chave Material Pai + Pedido SAP)
+        <h1 className="titulo">Lançar no Follow-up Agente de Carga</h1>
+        <p className="subtitulo">
+          Busque pelo ano e mês do Revised Delivery. A conferência é por Material Pai e Pedido SAP.
         </p>
       </div>
 
@@ -239,14 +239,14 @@ export default function LancarAcompanhamento() {
 
       {buscado && (
         <>
-          <div className="flex flex-wrap gap-3">
-            {kpiCard('A lançar', 'border-emerald-500/40 bg-emerald-500/5')}
-            {kpiCard('Erro de Preenchimento', 'border-destructive/40 bg-destructive/5')}
-            {kpiCard('Já lançado', 'bg-muted/40')}
-            {kpiCard('Modal não lançável', 'border-amber-500/40 bg-amber-500/5')}
+          <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
+            {kpiCard('A lançar')}
+            {kpiCard('Erro de Preenchimento')}
+            {kpiCard('Já lançado')}
+            {kpiCard('Modal não lançável')}
             {editavel && aLancar.length > 0 && (
               <Button
-                className="ml-auto self-center"
+                className="col-span-2 self-center sm:ml-auto"
                 size="lg"
                 loading={lancar.isPending}
                 onClick={async () => {
@@ -271,8 +271,7 @@ export default function LancarAcompanhamento() {
 
       {!buscado && (
         <div className="flex h-64 flex-col items-center justify-center gap-2 text-muted-foreground">
-          <CalendarSearch className="h-12 w-12 opacity-30" />
-          <p className="text-sm">Informe o AnoMês e clique em Buscar.</p>
+          <p className="text-[13.5px]">Informe o ano e mês e toque em Buscar.</p>
         </div>
       )}
     </div>

@@ -219,20 +219,17 @@ export default function AdminImportacoes() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Importações</h1>
-        <p className="text-sm text-muted-foreground">
-          Atualização das bases externas (substitui os vínculos ODBC/rede do Access) e histórico de importações
-        </p>
+        <h1 className="titulo">Importações</h1>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {IMPORTACOES.map((def) => (
           <Card key={def.id}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm">{def.nome}</CardTitle>
+            <CardHeader>
+              <CardTitle>{def.nome}</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2 p-4 pt-0">
-              <p className="text-xs text-muted-foreground">{def.descricao}</p>
+            <CardContent className="space-y-3 pt-1 sm:pt-1">
+              <p className="text-[13px] leading-5 text-muted-foreground">{def.descricao}</p>
               <Button
                 size="sm"
                 variant="secondary"
@@ -250,12 +247,10 @@ export default function AdminImportacoes() {
         ))}
       </div>
 
-      <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Histórico</CardTitle></CardHeader>
-        <CardContent className="p-3">
+      <section className="space-y-3">
+        <h2 className="text-[17px] font-semibold tracking-[-0.015em]">Histórico</h2>
           <DataTable colunas={colunas} dados={historico ?? []} carregando={isLoading} rowKey={(r) => r.id} busca={false} paginacao={20} altura="400px" />
-        </CardContent>
-      </Card>
+      </section>
     </div>
   );
 }

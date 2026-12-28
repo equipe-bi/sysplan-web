@@ -27,9 +27,17 @@ export function formatNumber(value: number | null | undefined, decimals = 2): st
   });
 }
 
+/** 1.891.724 -> '1,9 mi'; 38.400 -> '38 mil' */
+export function formatCompacto(value: number): string {
+  const curto = (n: number, casas: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: casas });
+  if (Math.abs(value) >= 999_500) return `${curto(value / 1e6, Math.abs(value) >= 1e7 ? 0 : 1)} mi`;
+  if (Math.abs(value) >= 1000) return `${curto(value / 1000, 0)} mil`;
+  return curto(value, 0);
+}
+
 export function formatPercent(value: number | null | undefined): string {
   if (value === null || value === undefined || isNaN(value)) return '';
-  return `${(value * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+  return `${(value * 100).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}%`;
 }
 
 /** AAAAMM corrente deslocado em dias (regra do filtro padrão da lista: hoje-10) */

@@ -90,10 +90,10 @@ export default function AdminUsuarios() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-end justify-between">
+      <div className="cabecalho">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Usuários</h1>
-          <p className="text-sm text-muted-foreground">Quem tem o módulo Sysplan no Napalma. Para incluir alguém, marque o módulo na Administração do Napalma.</p>
+          <h1 className="titulo">Usuários</h1>
+          <p className="subtitulo">Quem tem o módulo Sysplan no Napalma. Para incluir alguém, marque o módulo na Administração do Napalma.</p>
         </div>
       </div>
 

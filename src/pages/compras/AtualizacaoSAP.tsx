@@ -159,14 +159,14 @@ export default function AtualizacaoSAP() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="cabecalho">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Atualização Pedido SAP / Material Pai</h1>
-          <p className="text-sm text-muted-foreground">
-            Campos bloqueados na edição de compra — atualize aqui em massa (Excel) ou registro a registro (duplo clique)
+          <h1 className="titulo">Pedido SAP e Material Pai</h1>
+          <p className="subtitulo">
+            Atualize em massa pelo Excel ou com duplo clique na linha
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="acoes">
           <Button variant="outline" onClick={() => refetch()}><RefreshCw /> Atualizar</Button>
           <Button variant="outline" onClick={exportarModelo}><FileDown /> Exportar modelo</Button>
           {editavel && (
@@ -184,11 +184,11 @@ export default function AtualizacaoSAP() {
       </div>
 
       <PainelFiltros>
-          <div className="w-80">
-            <Label>Pesquisar (CD, PI, Ref, Pedido SAP, Material Pai, Fornecedor)</Label>
+          <div className="col-span-2 w-96">
+            <Label>CD, PI, referência, pedido, material ou fornecedor</Label>
             <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input className="pl-8" value={busca} onChange={(e) => setBusca(e.target.value)} />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
+              <Input className="pl-9" value={busca} onChange={(e) => setBusca(e.target.value)} />
             </div>
           </div>
       </PainelFiltros>
@@ -201,14 +201,14 @@ export default function AtualizacaoSAP() {
         autofiltro
         busca={false}
         onRowDoubleClick={(r) => editavel && setEdicao({ ...r })}
-        rodape={<span className="ml-2">duplo clique para editar Pedido SAP / Material Pai</span>}
+        rodape={<span className="ml-2 max-sm:hidden">Duplo clique edita</span>}
       />
 
       {edicao && (
         <Dialog open onOpenChange={(o) => !o && setEdicao(null)}>
           <DialogContent>
-            <DialogHeader><DialogTitle>Atualizar — CD {edicao.cd_compra}</DialogTitle></DialogHeader>
-            <div className="rounded-md bg-muted/40 p-2 text-sm text-muted-foreground">
+            <DialogHeader><DialogTitle>Compra {edicao.cd_compra}</DialogTitle></DialogHeader>
+            <div className="rounded-xl bg-muted px-3 py-2 text-[13px] text-muted-foreground">
               {edicao.dc_grupo} · {edicao.dc_canal} · {edicao.dc_fornecedor} · PI {edicao.cd_pedido_fornecedor} · Ref {edicao.cd_material_fornecedor}
             </div>
             <div className="grid grid-cols-2 gap-3">

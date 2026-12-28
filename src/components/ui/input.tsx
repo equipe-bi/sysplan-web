@@ -1,64 +1,45 @@
 import { forwardRef, type InputHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
-  ({ className, type, ...props }, ref) => (
-    <input
-      type={type}
-      ref={ref}
-      className={cn(
-        'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-        className,
-      )}
-      {...props}
-    />
-  ),
-);
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(({ className, type, ...props }, ref) => (
+  <input
+    type={type}
+    ref={ref}
+    className={cn('campo h-9 min-w-0 px-3', type === 'number' && 'tabular', type !== 'date' && 'truncate', className)}
+    {...props}
+  />
+));
 Input.displayName = 'Input';
 
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
-  ({ className, ...props }, ref) => (
-    <textarea
-      ref={ref}
-      className={cn(
-        'flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-        className,
-      )}
-      {...props}
-    />
-  ),
-);
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(({ className, ...props }, ref) => (
+  <textarea ref={ref} className={cn('campo min-h-[72px] resize-y px-3 py-2 leading-6', className)} {...props} />
+));
 Textarea.displayName = 'Textarea';
 
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
-  return (
-    <label
-      className={cn('text-xs font-medium text-muted-foreground leading-none', className)}
-      {...props}
-    />
-  );
+  return <label className={cn('mb-1.5 block truncate text-[12.5px] font-medium leading-4 text-muted-foreground', className)} {...props} />;
 }
 
-/** Select nativo estilizado — ideal para os combos dependentes do SysPlan */
-export const Select = forwardRef<
-  HTMLSelectElement,
-  React.SelectHTMLAttributes<HTMLSelectElement> & { options?: string[]; placeholder?: string }
->(({ className, options, placeholder, children, ...props }, ref) => (
-  <select
-    ref={ref}
-    className={cn(
-      'flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-      className,
-    )}
-    {...props}
-  >
-    {placeholder !== undefined && <option value="">{placeholder}</option>}
-    {options?.map((o) => (
-      <option key={o} value={o}>
-        {o}
-      </option>
-    ))}
-    {children}
-  </select>
-));
+/** Lista suspensa nativa. `className` vai no quadro (largura) e na lista (altura e letra). */
+export const Select = forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement> & { options?: string[]; placeholder?: string }>(
+  ({ className, options, placeholder, children, ...props }, ref) => (
+    <div className={cn('relative w-full min-w-0', className?.split(' ').filter((c) => /^(w-|flex-|min-w-|max-w-)/.test(c)).join(' '))}>
+      <select
+        ref={ref}
+        className={cn('campo h-9 appearance-none truncate pl-3 pr-8', className?.split(' ').filter((c) => !/^(w-|flex-|min-w-|max-w-)/.test(c)).join(' '), 'pr-7')}
+        {...props}
+      >
+        {placeholder !== undefined && <option value="">{placeholder}</option>}
+        {options?.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+        {children}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" aria-hidden="true" />
+    </div>
+  ),
+);
 Select.displayName = 'Select';

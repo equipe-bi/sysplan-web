@@ -215,10 +215,10 @@ function CrudTabela({ def }: { def: TabelaDef }) {
       ordenavel: false,
       render: (row) => (
         <div className="flex gap-1">
-          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); setNovoRegistro(false); setEdicao({ ...row }); }}>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setNovoRegistro(false); setEdicao({ ...row }); }}>
             <Pencil className="h-3.5 w-3.5" />
           </Button>
-          <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={async (e) => { e.stopPropagation(); if (await confirmar({ titulo: 'Excluir registro', mensagem: 'Excluir registro?', variante: 'destructive', textoConfirmar: 'Excluir' })) excluir.mutate(row); }}>
+          <Button variant="ghost" size="icon" className="h-7 w-7 hover:text-neg" onClick={async (e) => { e.stopPropagation(); if (await confirmar({ titulo: 'Excluir registro', mensagem: 'Excluir registro?', variante: 'destructive', textoConfirmar: 'Excluir' })) excluir.mutate(row); }}>
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -227,11 +227,11 @@ function CrudTabela({ def }: { def: TabelaDef }) {
   ];
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <Button size="sm" onClick={() => { setNovoRegistro(true); setEdicao({}); }}>
         <Plus /> Novo
       </Button>
-      <DataTable colunas={colunas} dados={data ?? []} carregando={isLoading} rowKey={(r) => def.pk.map((k) => r[k]).join('|')} paginacao={25} altura="calc(100vh - 400px)" />
+      <DataTable colunas={colunas} dados={data ?? []} carregando={isLoading} rowKey={(r) => def.pk.map((k) => r[k]).join('|')} paginacao={25} />
       {edicao && (
         <Dialog open onOpenChange={(o) => !o && setEdicao(null)}>
           <DialogContent>
@@ -246,7 +246,7 @@ function CrudTabela({ def }: { def: TabelaDef }) {
                       checked={edicao[c.nome] === true || edicao[c.nome] === 'true'}
                       onChange={(e) => setEdicao({ ...edicao, [c.nome]: e.target.checked })}
                     />
-                    <span className="text-sm">{c.label}</span>
+                    <span className="text-[13.5px]">{c.label}</span>
                   </label>
                 ) : (
                   <div key={c.nome}>
@@ -290,13 +290,12 @@ export default function AdminParametros() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Parâmetros</h1>
-        <p className="text-sm text-muted-foreground">Tabelas parametrizadas do sistema e rotinas de manutenção</p>
+        <h1 className="titulo">Parâmetros</h1>
       </div>
 
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Rotinas de manutenção (legado: consultas de atualização)</CardTitle></CardHeader>
-        <CardContent className="flex flex-wrap gap-2 p-3">
+        <CardHeader><CardTitle>Rotinas de manutenção</CardTitle></CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
           {ROTINAS.map((r) => (
             <Button key={r.fn} variant="outline" size="sm" loading={rodando === r.fn} onClick={() => executarRotina(r)}>
               <Play /> {r.nome}
@@ -306,7 +305,7 @@ export default function AdminParametros() {
       </Card>
 
       <Tabs defaultValue={TABELAS[0].id}>
-        <TabsList className="flex-wrap">
+        <TabsList>
           {TABELAS.map((t) => (
             <TabsTrigger key={t.id} value={t.id}>{t.nome}</TabsTrigger>
           ))}

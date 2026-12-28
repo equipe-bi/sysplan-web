@@ -71,10 +71,9 @@ export default function Design() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-end justify-between">
+      <div className="cabecalho">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Desenvolvimento Design</h1>
-          <p className="text-sm text-muted-foreground">Acompanhamento de desenvolvimento de produto</p>
+          <h1 className="titulo">Desenvolvimento Design</h1>
         </div>
         {editavel && (
           <Button onClick={() => setEdicao({})}><Plus /> Novo desenvolvimento</Button>

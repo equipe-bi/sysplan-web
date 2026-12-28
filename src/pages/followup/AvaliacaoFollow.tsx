@@ -69,7 +69,7 @@ export function AvaliacaoFollow({
     <Dialog open onOpenChange={(o) => !o && onFechar(false)}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Avaliação Follow-up — {follow.cd_follow_forn}</DialogTitle>
+          <DialogTitle>Follow-up {follow.cd_follow_forn}</DialogTitle>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           <Campo label="Fornecedor" valor={follow.dc_fornecedor} />
