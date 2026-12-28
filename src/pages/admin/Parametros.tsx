@@ -4,6 +4,7 @@ import { Pencil, Play, Plus, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase, fetchAll } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
+import { Cabecalho } from '@/components/layout/Cabecalho';
 import { DataTable, type Coluna } from '@/components/DataTable';
 import { Button } from '@/components/ui/button';
 import { confirmar } from '@/components/ui/confirm';
@@ -289,9 +290,7 @@ export default function AdminParametros() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="titulo">Parâmetros</h1>
-      </div>
+      <Cabecalho titulo="Parâmetros" />
 
       <Card>
         <CardHeader><CardTitle>Rotinas de manutenção</CardTitle></CardHeader>

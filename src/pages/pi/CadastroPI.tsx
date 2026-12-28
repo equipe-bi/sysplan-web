@@ -7,8 +7,9 @@ import { enviarArquivoPI } from '@/lib/pi-arquivo';
 import { useAuth } from '@/context/AuthContext';
 import { GRUPO_GERAL, useCombos, useEssentials, useGrupos } from '@/services/combos';
 import { parsePI, extrairFotoPI, traduzCoresPI, type DadosPI } from '@/lib/pi-parser';
-import { salvarFotoProduto } from '@/lib/cloudinary';
+import { salvarFotoProduto } from '@/lib/fotos';
 import { validaCompra } from '@/lib/regras';
+import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
 import { Button } from '@/components/ui/button';
 import { confirmar } from '@/components/ui/confirm';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
@@ -192,8 +193,8 @@ export default function CadastroPI() {
         .eq('cd_compra', compra.cd_compra);
       if (error) throw error;
 
-      // Arquivo da PI fica no storage do Napalma (depósito sysplan-pi); a foto do produto sobe para o
-      // banco de imagens (Cloudinary) e é mapeada pela Ref. Fornecedor.
+      // Arquivo da PI fica no storage do Napalma (depósito sysplan-pi); a foto do produto vai
+      // para o depósito sysplan-fotos, ligada pela Ref. Fornecedor.
       const nomeBase = `${usuario?.nome ?? 'user'} - ${hojeISO().replace(/-/g, '')} - ${arquivo?.name ?? 'pi.xlsx'}`;
       let pathArquivo: string | null = null;
       let pathFoto: string | null = null;
@@ -272,25 +273,18 @@ export default function CadastroPI() {
 
   return (
     <div className="space-y-4">
-      <div className="cabecalho">
-        <div>
-          <h1 className="titulo">Cadastro de PI</h1>
-        </div>
-        <div className="acoes">
+      <Cabecalho titulo="Cadastro de PI">
           {editavel && (
             <>
-              <Button onClick={() => document.getElementById('arq-pi')?.click()}>
-                <FileUp /> Importar PI (Excel)
-              </Button>
+              <Acao variant="default" icone={FileUp} rotulo="Importar PI (Excel)" onClick={() => document.getElementById('arq-pi')?.click()} />
               <input
                 id="arq-pi" type="file" accept=".xlsx,.xlsm,.xls" className="hidden"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) processarArquivo(f); e.target.value = ''; }}
               />
             </>
           )}
-          <Button variant="outline" onClick={limpar}><X /> Limpar tela</Button>
-        </div>
-      </div>
+          <Acao icone={X} rotulo="Limpar tela" onClick={limpar} />
+      </Cabecalho>
 
       {arquivo && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">

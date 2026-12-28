@@ -1,7 +1,7 @@
 /**
  * Utilitários de imagem para fotos de produto.
  * - `comprimirImagem`: reduz a foto para no máximo `maxBytes` (padrão 300 KB) antes
- *   de subir ao Cloudinary, economizando o espaço limitado do plano.
+ *   de subir ao depósito de fotos do Napalma.
  * - `salvarCopiaLocal`: grava uma cópia local do arquivo, pedindo ao usuário para
  *   escolher a pasta (File System Access API; com fallback para download comum).
  */
@@ -10,15 +10,14 @@ const LIMITE_PADRAO = 300 * 1024; // 300 KB
 
 /**
  * Reencoda a imagem como JPEG reduzindo qualidade e, se necessário, dimensão,
- * até ficar abaixo de `maxBytes`. Devolve sempre um Blob JPEG.
+ * até ficar abaixo de `maxBytes`, com o maior lado em `ladoMax`. Devolve sempre um Blob JPEG.
  */
-export async function comprimirImagem(arquivo: File | Blob, maxBytes = LIMITE_PADRAO): Promise<Blob> {
+export async function comprimirImagem(arquivo: File | Blob, maxBytes = LIMITE_PADRAO, ladoMax = 1600): Promise<Blob> {
   const bitmap = await createImageBitmap(arquivo);
-  const LADO_MAX = 1600; // fotos de produto não precisam de mais que isso
   let largura = bitmap.width;
   let altura = bitmap.height;
-  if (Math.max(largura, altura) > LADO_MAX) {
-    const escala = LADO_MAX / Math.max(largura, altura);
+  if (Math.max(largura, altura) > ladoMax) {
+    const escala = ladoMax / Math.max(largura, altura);
     largura = Math.round(largura * escala);
     altura = Math.round(altura * escala);
   }
@@ -36,7 +35,9 @@ export async function comprimirImagem(arquivo: File | Blob, maxBytes = LIMITE_PA
   for (let tentativa = 0; tentativa < 14; tentativa++) {
     canvas.width = largura;
     canvas.height = altura;
-    ctx.clearRect(0, 0, largura, altura);
+    // JPEG não tem transparência: sem o fundo branco, o PNG recortado sairia preto
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, largura, altura);
     ctx.drawImage(bitmap, 0, 0, largura, altura);
     blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', qualidade));
     if (blob && blob.size <= maxBytes) break;

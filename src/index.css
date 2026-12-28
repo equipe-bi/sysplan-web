@@ -115,11 +115,63 @@
     @apply text-[10.5px] font-semibold uppercase leading-4 tracking-[0.08em] text-subtle;
   }
 
-  /* linha de filtros: lado a lado no computador, de dois em dois no celular */
-  .filtros {
+  /* computador: o cabeçalho da tela é o topo da página, com 64 px e a mesma linha do topo do Napalma. A faixa vai de
+     ponta a ponta (::before) e a direita guarda o lugar do sininho e da foto, que são do Napalma (lib/topo.ts) */
+  .topo-unico .cabecalho {
+    @apply sticky top-0 z-[25] h-16 flex-row items-center justify-between gap-4 pr-[98px];
+  }
+  .topo-unico .cabecalho::before {
+    content: '';
+    left: calc(50% - 50vw);
+    @apply absolute inset-y-0 -z-10 w-screen border-b border-border bg-background;
+  }
+  .topo-unico .titulo {
+    @apply truncate text-[19px] leading-6 tracking-[-0.02em];
+  }
+  .topo-unico .subtitulo {
+    @apply mt-0 truncate text-[12px] leading-4;
+  }
+  .topo-unico .cabecalho .acoes {
+    @apply shrink-0 flex-nowrap;
+  }
+  .topo-unico .cabecalho .acoes button {
+    @apply px-3;
+  }
+  @media (max-width: 1109px) {
+    .topo-unico .cabecalho .rotulo-acao {
+      display: none;
+    }
+  }
+
+  /* faixa de filtros: uma linha no computador; no celular, de dois em dois */
+  .faixa-filtros {
+    @apply flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-1.5 sm:gap-y-2.5;
+  }
+  .faixa-busca {
+    @apply min-w-0 flex-1 sm:max-w-[260px] sm:flex-[1.5_1_150px];
+  }
+  .filtro {
+    @apply relative min-w-0 sm:max-w-[210px];
+    flex: 1 1 var(--largura);
+  }
+  .filtro > input,
+  .filtro > select,
+  .faixa-busca input {
+    @apply h-9 w-full min-w-0 rounded-[10px] border border-border bg-card px-2.5 text-[13px] text-foreground shadow-card transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-border-forte focus:border-foreground/40 focus:outline-none focus:ring-4 focus:ring-foreground/5 sm:h-8 sm:rounded-lg;
+  }
+  .filtro-cheio > input,
+  .filtro-cheio > select {
+    @apply border-border-forte font-medium;
+  }
+  .filtro-nome {
+    @apply pointer-events-none absolute -top-[7px] left-1.5 z-[1] max-w-[calc(100%-12px)] truncate rounded bg-card px-1 text-[10px] font-medium leading-3 text-subtle;
+  }
+
+  /* campos com rótulo em cima, dentro de um cartão: lado a lado no computador, de dois em dois no celular */
+  .campos-linha {
     @apply grid grid-cols-2 items-end gap-3 p-4 sm:flex sm:flex-wrap;
   }
-  .filtros > * {
+  .campos-linha > * {
     @apply max-sm:!ml-0 max-sm:!w-full max-sm:min-w-0;
   }
 

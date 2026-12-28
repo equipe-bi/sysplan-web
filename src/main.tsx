@@ -6,6 +6,7 @@ import { Toaster } from 'sonner';
 import { AuthProvider } from '@/context/AuthContext';
 import { rotaInicial, SincroniaNapalma } from '@/lib/napalma';
 import '@/lib/tema';
+import '@/lib/topo';
 import App from '@/App';
 import '@/index.css';
 

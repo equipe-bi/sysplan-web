@@ -4,10 +4,11 @@ import { FileDown, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase, fetchAll } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
+import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
+import { FiltroLista, FiltroTexto } from '@/components/ui/filtro';
+import { PainelFiltros } from '@/components/ui/painel-filtros';
 import { DataTable, type Coluna } from '@/components/DataTable';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Select } from '@/components/ui/input';
-import { SearchInput } from '@/components/ui/search-input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/misc';
 import { exportarExcel } from '@/lib/exportar';
@@ -131,32 +132,29 @@ export default function ControleImportacao() {
 
   return (
     <div className="space-y-4">
-      <div className="cabecalho">
-        <div>
-          <h1 className="titulo">Controle de Importação</h1>
-        </div>
-        <div className="acoes">
-          <Button variant="outline" onClick={() => refetch()}><RefreshCw /> Atualizar</Button>
-          <Button variant="outline" onClick={exportarRelatorio}><FileDown /> Relatório</Button>
-        </div>
-      </div>
+      <Cabecalho titulo="Controle de Importação">
+        <Acao icone={RefreshCw} rotulo="Atualizar" soIcone onClick={() => refetch()} />
+        <Acao icone={FileDown} rotulo="Relatório" onClick={exportarRelatorio} />
+      </Cabecalho>
 
-      <Card>
-        <CardContent className="filtros sm:p-4">
-          <div className="w-36"><Label>Canal</Label><Select value={canal} onChange={(e) => setCanal(e.target.value)} placeholder="Todos" options={opcoes('CANAL')} /></div>
-         <div className="w-36"><Label>Grupo</Label><SearchInput value={grupo} onChange={(e) => setGrupo(e.target.value)} onClear={() => setGrupo('')} /></div>
-         <div className="w-36"><Label>Griffe</Label><SearchInput value={griffe} onChange={(e) => setGriffe(e.target.value)} onClear={() => setGriffe('')} /></div>
-          <div className="w-28"><Label>Rec. início</Label><Input value={inicioRec} onChange={(e) => setInicioRec(e.target.value.replace(/\D/g, ''))} /></div>
-          <div className="w-28"><Label>Rec. fim</Label><Input value={fimRec} onChange={(e) => setFimRec(e.target.value.replace(/\D/g, ''))} /></div>
-          <div className="col-span-2 flex items-end gap-2 sm:ml-auto">
-            <div className="min-w-0 flex-1 sm:w-44">
-              <Label>Lista entrega origem</Label>
-              <Select value={mesLista} onChange={(e) => setMesLista(e.target.value)} placeholder="Mês..." options={mesesDelivery} />
-            </div>
-            <Button variant="outline" onClick={exportarListaEntrega}><FileDown /> Exportar lista</Button>
-          </div>
-        </CardContent>
-      </Card>
+      <PainelFiltros
+        ativos={[canal, grupo, griffe].filter(Boolean).length + Number(inicioRec !== String(anoMes())) + Number(fimRec !== String(anoMes(100)))}
+        aoLimpar={() => {
+          for (const limpar of [setCanal, setGrupo, setGriffe]) limpar('');
+          setInicioRec(String(anoMes()));
+          setFimRec(String(anoMes(100)));
+        }}
+      >
+        <FiltroLista rotulo="Canal" value={canal} onChange={setCanal} opcoes={opcoes('CANAL')} />
+        <FiltroTexto rotulo="Grupo" value={grupo} onChange={setGrupo} />
+        <FiltroTexto rotulo="Griffe" value={griffe} onChange={setGriffe} />
+        <FiltroTexto rotulo="Rec. início" numero value={inicioRec} onChange={setInicioRec} />
+        <FiltroTexto rotulo="Rec. fim" numero value={fimRec} onChange={setFimRec} />
+        <div className="col-span-2 flex items-center gap-1.5 sm:ml-auto">
+          <FiltroLista rotulo="Lista entrega origem" todos="Mês..." largura={165} value={mesLista} onChange={setMesLista} opcoes={mesesDelivery} />
+          <Button variant="outline" className="sm:h-8 sm:rounded-lg" onClick={exportarListaEntrega}><FileDown /> Exportar lista</Button>
+        </div>
+      </PainelFiltros>
 
       <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
         <Card>

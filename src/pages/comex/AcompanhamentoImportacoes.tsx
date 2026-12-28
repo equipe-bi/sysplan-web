@@ -4,6 +4,7 @@ import { FileDown, PencilRuler, Plus, RefreshCw, Save, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase, fetchAll } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
+import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
 import { DataTable, type Coluna } from '@/components/DataTable';
 import { Button } from '@/components/ui/button';
 import { confirmar } from '@/components/ui/confirm';
@@ -186,31 +187,18 @@ export default function AcompanhamentoImportacoes() {
 
   return (
     <div className="space-y-4">
-      <div className="cabecalho">
-        <div>
-          <h1 className="titulo">Follow-up Agente de Carga</h1>
-          <p className="subtitulo">
-            Duplo clique edita o embarque. Clique seleciona, com Shift seleciona o intervalo.
-          </p>
-        </div>
-        <div className="acoes">
-          <Button variant="outline" onClick={() => refetch()}><RefreshCw /> Atualizar</Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              exportarExcel(colunas.map((c) => ({ key: c.key, titulo: c.titulo })), filtrados, 'SysPlan_FollowupAgenteCarga');
-              registraLog('AcompImportacoes - Exportacao');
-            }}
-          >
-            <FileDown /> Excel
-          </Button>
-          {editavel && (
-            <Button onClick={() => setNovo({ ...NOVO_REGISTRO })}>
-              <Plus /> Inserir registro
-            </Button>
-          )}
-        </div>
-      </div>
+      <Cabecalho titulo="Follow-up Agente de Carga" dica="Duplo clique edita o embarque. Clique seleciona, com Shift seleciona o intervalo">
+        <Acao icone={RefreshCw} rotulo="Atualizar" soIcone onClick={() => refetch()} />
+        <Acao
+          icone={FileDown}
+          rotulo="Excel"
+          onClick={() => {
+            exportarExcel(colunas.map((c) => ({ key: c.key, titulo: c.titulo })), filtrados, 'SysPlan_FollowupAgenteCarga');
+            registraLog('AcompImportacoes - Exportacao');
+          }}
+        />
+        {editavel && <Acao variant="default" icone={Plus} rotulo="Inserir registro" onClick={() => setNovo({ ...NOVO_REGISTRO })} />}
+      </Cabecalho>
 
       <div className="flex flex-wrap gap-2">
         {resumoStatus.map(([s, n]) => (

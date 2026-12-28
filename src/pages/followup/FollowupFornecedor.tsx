@@ -6,11 +6,9 @@ import { toast } from 'sonner';
 import { supabase, fetchAll, fetchPaginasParalelo } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useCombos, useCompradores } from '@/services/combos';
+import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
 import { DataTable, type Coluna } from '@/components/DataTable';
-import { Button } from '@/components/ui/button';
-import { Label, Select } from '@/components/ui/input';
-import { SearchInput } from '@/components/ui/search-input';
-import { PainelFiltros } from '@/components/ui/painel-filtros';
+import { FiltroLista, FiltroTexto } from '@/components/ui/filtro';
 import { confirmar } from '@/components/ui/confirm';
 import { formatDate } from '@/lib/utils';
 import { baixarBlob, gerarArquivoFollowup, type LinhaFollowExport } from '@/lib/followup-excel';
@@ -573,26 +571,14 @@ export default function FollowupFornecedor() {
 
   return (
     <div className="space-y-4">
-      <div className="cabecalho">
-        <div>
-          <h1 className="titulo">Follow-up Fornecedor</h1>
-        </div>
-        <div className="acoes">
-          <Button variant="outline" onClick={() => refetch()}>
-            <RefreshCw /> Atualizar
-          </Button>
+      <Cabecalho titulo="Follow-up Fornecedor">
+          <Acao icone={RefreshCw} rotulo="Atualizar" soIcone onClick={() => refetch()} />
           {editavel && (
             <>
-              <Button variant="secondary" loading={rotinas.isPending} onClick={() => rotinas.mutate()}>
-                <PlayCircle /> Gerar necessidade + baixa automática
-              </Button>
-              <Button variant="outline" loading={exportando} onClick={exportarTodos}>
-                <FileDown /> Exportar (conforme filtro)
-              </Button>
+              <Acao icone={PlayCircle} rotulo="Gerar necessidade + baixa automática" loading={rotinas.isPending} onClick={() => rotinas.mutate()} />
+              <Acao icone={FileDown} rotulo="Exportar (conforme filtro)" loading={exportando} onClick={exportarTodos} />
               <label>
-                <Button variant="outline" loading={importando} onClick={() => document.getElementById('imp-follow')?.click()}>
-                  <FileUp /> Importar respostas
-                </Button>
+                <Acao icone={FileUp} rotulo="Importar respostas" loading={importando} onClick={() => document.getElementById('imp-follow')?.click()} />
                 <input
                   id="imp-follow"
                   type="file"
@@ -616,41 +602,24 @@ export default function FollowupFornecedor() {
               </label>
             </>
           )}
-        </div>
-      </div>
-
-      <PainelFiltros>
-          <div className="w-56">
-            <Label>Situação</Label>
-            <Select value={status} onChange={(e) => setStatus(e.target.value as StatusFiltro)}>
-              <option value="SEM_RESPOSTA">Aguardando resposta</option>
-              <option value="COM_RESPOSTA">Com resposta</option>
-              <option value="">Todos</option>
-            </Select>
-          </div>
-          <div className="w-44">
-            <Label>Fornecedor</Label>
-            <Select value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} placeholder="Todos" options={opcoes('FORNECEDOR')} />
-          </div>
-          <div className="w-36">
-            <Label>Canal</Label>
-            <Select value={canal} onChange={(e) => setCanal(e.target.value)} placeholder="Todos" options={opcoes('CANAL')} />
-          </div>
-          <div className="w-36">
-            <Label>Grupo</Label>
-            <Select value={grupo} onChange={(e) => setGrupo(e.target.value)} placeholder="Todos" options={[...new Set((compradores ?? []).map((c: any) => c.dc_grupo).filter(Boolean))] as string[]} />
-          </div>
-          <div className="w-36">
-            <Label>PI</Label>
-            <SearchInput value={pi} onChange={(e) => setPi(e.target.value)} onClear={() => setPi('')} />
-          </div>
-          <div className="w-36">
-            <Label>Material Pai</Label>
-            <SearchInput value={materialPai} onChange={(e) => setMaterialPai(e.target.value)} onClear={() => setMaterialPai('')} />
-          </div>
-      </PainelFiltros>
+      </Cabecalho>
 
       <DataTable
+        filtros={
+          <>
+            <FiltroLista rotulo="Situação" largura={150} value={status} onChange={(v) => setStatus(v as StatusFiltro)} opcoes={[['SEM_RESPOSTA', 'Aguardando resposta'], ['COM_RESPOSTA', 'Com resposta']]} />
+            <FiltroLista rotulo="Fornecedor" largura={130} value={fornecedor} onChange={setFornecedor} opcoes={opcoes('FORNECEDOR')} />
+            <FiltroLista rotulo="Canal" value={canal} onChange={setCanal} opcoes={opcoes('CANAL')} />
+            <FiltroLista rotulo="Grupo" value={grupo} onChange={setGrupo} opcoes={[...new Set((compradores ?? []).map((c: any) => c.dc_grupo).filter(Boolean))] as string[]} />
+            <FiltroTexto rotulo="PI" value={pi} onChange={setPi} />
+            <FiltroTexto rotulo="Material Pai" value={materialPai} onChange={setMaterialPai} />
+          </>
+        }
+        filtrosAtivos={[fornecedor, canal, grupo, pi, materialPai].filter(Boolean).length + Number(status !== 'SEM_RESPOSTA')}
+        aoLimparFiltros={() => {
+          setStatus('SEM_RESPOSTA');
+          for (const limpar of [setFornecedor, setCanal, setGrupo, setPi, setMaterialPai]) limpar('');
+        }}
         colunas={colunas}
         dados={filtrados}
         carregando={isLoading}

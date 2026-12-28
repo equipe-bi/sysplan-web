@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Filter, Search } from 'l
 import { useCelular } from '@/lib/celular';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
+import { PainelFiltros } from '@/components/ui/painel-filtros';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/misc';
 
@@ -32,6 +33,12 @@ interface DataTableProps<T> {
   altura?: string;
   /** Ativa filtro estilo Excel (funil) em cada coluna */
   autofiltro?: boolean;
+  /** Campos de `ui/filtro` na mesma linha da pesquisa; `filtrosAtivos` e `aoLimparFiltros` mostram o Limpar */
+  filtros?: ReactNode;
+  filtrosAtivos?: number;
+  aoLimparFiltros?: () => void;
+  /** Entre os filtros e a tabela (ex.: edição em massa das linhas marcadas) */
+  faixa?: ReactNode;
 }
 
 const texto = (v: unknown): string => (v == null ? '' : String(v));
@@ -66,6 +73,10 @@ export function DataTable<T extends Record<string, any>>({
   rodape,
   altura,
   autofiltro = false,
+  filtros,
+  filtrosAtivos,
+  aoLimparFiltros,
+  faixa,
 }: DataTableProps<T>) {
   const [filtro, setFiltro] = useState('');
   const [pagina, setPagina] = useState(0);
@@ -128,24 +139,33 @@ export function DataTable<T extends Record<string, any>>({
     setOrdem((o) => (o?.key === key ? (o.dir === 'asc' ? { key, dir: 'desc' } : null) : { key, dir: 'asc' }));
   };
 
+  const pesquisa = (
+    <div className="relative">
+      <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
+      <input
+        type="search"
+        placeholder="Pesquisar"
+        aria-label="Pesquisar"
+        value={filtro}
+        onChange={(e) => {
+          setFiltro(e.target.value);
+          setPagina(0);
+        }}
+        className="!pl-8"
+      />
+    </div>
+  );
+
   const colunaFiltro = popover ? colunas.find((c) => c.key === popover.key) : undefined;
 
   return (
     <div className="space-y-3">
-      {busca && (
-        <div className="relative sm:w-72">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
-          <Input
-            placeholder="Pesquisar"
-            value={filtro}
-            onChange={(e) => {
-              setFiltro(e.target.value);
-              setPagina(0);
-            }}
-            className="pl-9"
-          />
-        </div>
+      {filtros ? (
+        <PainelFiltros busca={busca && pesquisa} ativos={filtrosAtivos} aoLimpar={aoLimparFiltros}>{filtros}</PainelFiltros>
+      ) : (
+        busca && <div className="faixa-busca sm:w-[260px]">{pesquisa}</div>
       )}
+      {faixa}
 
       <div ref={caixa} className="overflow-hidden rounded-2xl border bg-card shadow-card">
         {celular ? (

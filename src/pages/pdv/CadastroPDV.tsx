@@ -4,19 +4,25 @@ import { Link2, PlusCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase, fetchAll } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
+import { Cabecalho } from '@/components/layout/Cabecalho';
+import { FiltroTexto } from '@/components/ui/filtro';
 import { DataTable, type Coluna } from '@/components/DataTable';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
-import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatDate } from '@/lib/utils';
+
+const SEM_FILTRO = { canal: '', estado: '', cidade: '', bairro: '', franqueado: '', tipo: '', loja: '', sap: '', pendentes: true };
+const CAMPOS_FILTRO = [
+  ['canal', 'Canal'], ['tipo', 'Tipo'], ['estado', 'Estado'], ['cidade', 'Cidade'], ['bairro', 'Bairro'], ['franqueado', 'Franqueado'], ['loja', 'Loja'], ['sap', 'CD SAP'],
+] as const;
 
 export default function CadastroPDV() {
   const { podeEditar, registraLog } = useAuth();
   const editavel = podeEditar('cadastro_pdv');
   const qc = useQueryClient();
 
-  const [filtros, setFiltros] = useState({ canal: '', estado: '', cidade: '', bairro: '', franqueado: '', tipo: '', loja: '', sap: '', pendentes: true });
+  const [filtros, setFiltros] = useState(SEM_FILTRO);
   const [vinculo, setVinculo] = useState<{ cd_sap: string; id_pdv: string } | null>(null);
 
   const { data, isLoading } = useQuery({
@@ -120,37 +126,22 @@ export default function CadastroPDV() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="titulo">Cadastro de PDV</h1>
-        <p className="subtitulo">
-          Vínculo das lojas do SAP com os PDVs
-        </p>
-      </div>
-
-      <Card>
-        <CardContent className="filtros sm:p-4">
-          {(['canal', 'tipo', 'estado', 'cidade', 'bairro', 'franqueado', 'loja', 'sap'] as const).map((k) => (
-            <div key={k} className="w-32">
-              <Label className="capitalize">{k === 'sap' ? 'CD SAP' : k}</Label>
-              <Input value={(filtros as any)[k]} onChange={(e) => setF(k, e.target.value)} />
-            </div>
-          ))}
-          <label className="flex h-9 items-center gap-2 text-[13.5px]">
-            <input
-              type="checkbox"
-              checked={filtros.pendentes}
-              onChange={(e) => setF('pendentes', e.target.checked)}
-              className="h-4 w-4"
-            />
-            Somente pendentes de vínculo
-          </label>
-          <Button variant="ghost" onClick={() => setFiltros({ canal: '', estado: '', cidade: '', bairro: '', franqueado: '', tipo: '', loja: '', sap: '', pendentes: true })}>
-            Limpar
-          </Button>
-        </CardContent>
-      </Card>
+      <Cabecalho titulo="Cadastro de PDV" dica="Vínculo das lojas do SAP com os PDVs" />
 
       <DataTable
+        filtros={
+          <>
+            {CAMPOS_FILTRO.map(([k, rotulo]) => (
+              <FiltroTexto key={k} rotulo={rotulo} largura={84} value={filtros[k]} onChange={(v) => setF(k, v)} />
+            ))}
+            <label className="col-span-2 flex h-8 shrink-0 items-center gap-2 px-1 text-[13px]">
+              <input type="checkbox" checked={filtros.pendentes} onChange={(e) => setF('pendentes', e.target.checked)} className="h-4 w-4" />
+              Só pendentes
+            </label>
+          </>
+        }
+        filtrosAtivos={CAMPOS_FILTRO.filter(([k]) => filtros[k]).length + Number(!filtros.pendentes)}
+        aoLimparFiltros={() => setFiltros(SEM_FILTRO)}
         colunas={colunas}
         dados={filtrados}
         carregando={isLoading}

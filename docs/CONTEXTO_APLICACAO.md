@@ -149,7 +149,7 @@ Migração de dados e criação de admin usam a service_role key via scripts em 
   de divergências, com ações Alterar/Excluir) + checks PI/PO duplicado, GP não cadastrado,
   diferença de volume, FUP Comex fora do Sysplan, múltiplos pendentes.
 
-**Cadastros**: Cadastro de PDV, Desenvolvimento Design.
+**Cadastros**: Cadastro de PDV.
 
 **Administração** (só admin): Usuários (criar/editar/bloquear/reset senha), Permissões
 (por tela: ver/editar), Parâmetros (CRUD de todas as tabelas PRM + rotinas de

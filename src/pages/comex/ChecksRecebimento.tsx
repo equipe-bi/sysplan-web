@@ -4,6 +4,7 @@ import { FileDown, FileUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
+import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
 import { DataTable } from '@/components/DataTable';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/misc';
@@ -79,22 +80,17 @@ export default function ChecksRecebimento() {
 
   return (
     <div className="space-y-4">
-      <div className="cabecalho">
-        <div>
-          <h1 className="titulo">Checks de Recebimento</h1>
-        </div>
+      <Cabecalho titulo="Checks de Recebimento">
         {podeEditar('checks_recebimento') && (
           <>
-            <Button variant="secondary" onClick={() => document.getElementById('imp-mb51')?.click()}>
-              <FileUp /> Importar MB51 (entradas SAP)
-            </Button>
+            <Acao icone={FileUp} rotulo="Importar MB51 (entradas SAP)" onClick={() => document.getElementById('imp-mb51')?.click()} />
             <input
               id="imp-mb51" type="file" accept=".xlsx,.xlsb,.xls,.csv" className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) importarMB51(f); e.target.value = ''; }}
             />
           </>
         )}
-      </div>
+      </Cabecalho>
 
       <Tabs value={aba} onValueChange={setAba}>
         <TabsList>

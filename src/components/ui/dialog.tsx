@@ -1,5 +1,6 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import { AvisoJanela } from '@/lib/napalma';
 import { cn } from '@/lib/utils';
 import type { ComponentPropsWithoutRef, HTMLAttributes } from 'react';
 
@@ -23,6 +24,7 @@ export function DialogContent({
         )}
         {...props}
       >
+        <AvisoJanela />
         {children}
         <DialogPrimitive.Close className="absolute right-3 top-3 rounded-lg p-1.5 text-subtle transition-colors hover:bg-accent hover:text-foreground">
           <X className="h-4 w-4" />

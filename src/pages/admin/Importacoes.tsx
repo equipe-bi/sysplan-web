@@ -4,6 +4,7 @@ import { FileUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
+import { Cabecalho } from '@/components/layout/Cabecalho';
 import { DataTable, type Coluna } from '@/components/DataTable';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -218,9 +219,7 @@ export default function AdminImportacoes() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="titulo">Importações</h1>
-      </div>
+      <Cabecalho titulo="Importações" />
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {IMPORTACOES.map((def) => (

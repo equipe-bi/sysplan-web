@@ -2,11 +2,9 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FileDown, RefreshCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
+import { FiltroLista, FiltroTexto } from '@/components/ui/filtro';
 import { DataTable, type Coluna } from '@/components/DataTable';
-import { Button } from '@/components/ui/button';
-import { Input, Label, Select } from '@/components/ui/input';
-import { SearchInput } from '@/components/ui/search-input';
-import { Card, CardContent } from '@/components/ui/card';
 import { exportarExcel } from '@/lib/exportar';
 import { formatDateTime } from '@/lib/utils';
 import type { LogTransacao } from '@/types';
@@ -56,39 +54,27 @@ export default function AdminLogs() {
 
   return (
     <div className="space-y-4">
-      <div className="cabecalho">
-        <div>
-          <h1 className="titulo">Logs</h1>
-        </div>
-        <div className="acoes">
-          <Button variant="outline" onClick={() => refetch()}><RefreshCw /> Atualizar</Button>
-          <Button
-            variant="outline"
-            onClick={() => exportarExcel(colunas.map((c) => ({ key: c.key, titulo: c.titulo })), data ?? [], 'SysPlan_Logs')}
-          >
-            <FileDown /> Exportar
-          </Button>
-        </div>
-      </div>
+      <Cabecalho titulo="Logs">
+        <Acao icone={RefreshCw} rotulo="Atualizar" soIcone onClick={() => refetch()} />
+        <Acao icone={FileDown} rotulo="Exportar" onClick={() => exportarExcel(colunas.map((c) => ({ key: c.key, titulo: c.titulo })), data ?? [], 'SysPlan_Logs')} />
+      </Cabecalho>
 
-      <Card>
-        <CardContent className="filtros sm:p-4">
-          <div className="w-72">
-            <Label>Tipo de transação</Label>
-            <Select value={tipo} onChange={(e) => setTipo(e.target.value)} placeholder="Todas" options={TIPOS} />
-          </div>
-          <div className="w-32">
-            <Label>Item (CD)</Label>
-            <SearchInput value={item} onChange={(e) => setItem(e.target.value.replace(/\D/g, ''))} onClear={() => setItem('')} />
-          </div>
-          <div className="w-40">
-            <Label>A partir de</Label>
-            <Input type="date" value={dataInicio} onChange={(e) => setDataInicio(e.target.value)} />
-          </div>
-        </CardContent>
-      </Card>
-
-      <DataTable colunas={colunas} dados={data ?? []} carregando={isLoading} rowKey={(l) => l.cd_transacao} paginacao={100} />
+      <DataTable
+        colunas={colunas}
+        dados={data ?? []}
+        carregando={isLoading}
+        rowKey={(l) => l.cd_transacao}
+        paginacao={100}
+        filtros={
+          <>
+            <FiltroLista rotulo="Tipo de transação" todos="Todas" largura={170} value={tipo} onChange={setTipo} opcoes={TIPOS} />
+            <FiltroTexto rotulo="Item (CD)" numero value={item} onChange={setItem} />
+            <FiltroTexto rotulo="A partir de" tipo="date" largura={130} value={dataInicio} onChange={setDataInicio} />
+          </>
+        }
+        filtrosAtivos={[tipo, item, dataInicio].filter(Boolean).length}
+        aoLimparFiltros={() => { setTipo(''); setItem(''); setDataInicio(''); }}
+      />
     </div>
   );
 }

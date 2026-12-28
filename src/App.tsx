@@ -13,7 +13,6 @@ import LancarAcompanhamento from '@/pages/comex/LancarAcompanhamento';
 import MultiplosEmbarques from '@/pages/comex/MultiplosEmbarques';
 import ChecksRecebimento from '@/pages/comex/ChecksRecebimento';
 import CadastroPDV from '@/pages/pdv/CadastroPDV';
-import Design from '@/pages/design/Design';
 import AdminParametros from '@/pages/admin/Parametros';
 import AdminImportacoes from '@/pages/admin/Importacoes';
 import AdminLogs from '@/pages/admin/Logs';
@@ -70,7 +69,6 @@ export default function App() {
         <Route path="/multiplos-embarques" element={<Protegida tela="multiplos_embarques"><MultiplosEmbarques /></Protegida>} />
         <Route path="/checks-recebimento" element={<Protegida tela="checks_recebimento"><ChecksRecebimento /></Protegida>} />
         <Route path="/cadastro-pdv" element={<Protegida tela="cadastro_pdv"><CadastroPDV /></Protegida>} />
-        <Route path="/design" element={<Protegida tela="design"><Design /></Protegida>} />
         <Route path="/admin/parametros" element={<Protegida tela="admin_parametros"><AdminParametros /></Protegida>} />
         <Route path="/admin/importacoes" element={<Protegida tela="admin_importacoes"><AdminImportacoes /></Protegida>} />
         <Route path="/admin/logs" element={<Protegida tela="admin_logs"><AdminLogs /></Protegida>} />

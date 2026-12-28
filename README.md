@@ -56,7 +56,7 @@ planilha do despachante Hoffen).
 - **Cadastro de PI** — leitura da Proforma Invoice em Excel, com extração de campos,
   foto e mapa de cores.
 - **Administração** — parâmetros, importações e logs (pessoas e permissões ficam no Napalma).
-- **Fotos de produto** — comprimidas para ≤ 300 KB antes do upload (Cloudinary), com
+- **Fotos de produto** — comprimidas para ≤ 300 KB antes do envio ao depósito `sysplan-fotos` do Napalma, com
   cópia local opcional na máquina do usuário.
 
 ## 🔒 Segurança
@@ -65,7 +65,7 @@ planilha do despachante Hoffen).
 - Pessoas e permissões são cópia do Napalma, feita no banco; o site não grava nelas.
 - **Headers** no `vercel.json`: CSP restritivo, `X-Frame-Options: DENY`,
   `Referrer-Policy`, `Permissions-Policy` e HSTS.
-- Segredos (service_role, API secret do Cloudinary) ficam **apenas** em `.env.migration`
+- Segredos (service_role) ficam **apenas** em `.env.migration`
   e nunca vão para o navegador.
 
 ## 🚀 Implantação
@@ -114,7 +114,7 @@ src/
   components/       UI (shadcn-style) + DataTable genérica + layout
   context/          Auth (sessão, perfil, permissões)
   lib/              cliente Supabase, regras de negócio, exportações, imagem, parser de PI
-  pages/            compras, followup, comex, pi, pdv, design, admin
+  pages/            compras, followup, comex, pi, pdv, admin
   services/         hooks de dados (combos, grupos, essentials, compradores)
   types/            tipos das entidades
 ```
@@ -130,5 +130,5 @@ src/
 
 Os vínculos ODBC/rede do Access viraram *snapshots* atualizáveis por importação de
 planilha em **Administração → Importações** (SAP BW, cadastro de materiais, FUP Comex,
-bases de PDV) e no **Follow-up Agente de Carga**. Fotos e arquivos de PI usam Cloudinary
-e Supabase Storage.
+bases de PDV) e no **Follow-up Agente de Carga**. Fotos e arquivos de PI ficam no
+armazenamento do Napalma (depósitos `sysplan-fotos` e `sysplan-pi`).

@@ -2,20 +2,40 @@ import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 /**
- * O Sysplan abre no miolo da página /sysplan do Napalma (components/sysplan/quadro.tsx de lá). O menu, o topo e o
+ * O Sysplan abre no miolo da página /sysplan do Napalma (components/sysplan/quadro.tsx de lá). O menu, o sininho e o
  * endereço são do Napalma: ele pede a tela por mensagem e o Sysplan avisa em qual está. O roteador daqui fica só na
- * memória, para o botão Voltar do navegador valer uma vez só.
+ * memória, para o botão Voltar do navegador valer uma vez só. Parâmetros, Importações e Logs (/admin/*) abrem na
+ * Administração do Napalma, em outro quadro igual.
  */
 export const BASE = '/sysplan/app';
 export const rotaInicial = (window.location.pathname.slice(BASE.length) || '/') + window.location.search;
 
-let rotaAtual = rotaInicial;
+/** Este quadro é o da Administração do Napalma, onde o título e as abas são de lá */
+export const NA_ADMINISTRACAO = rotaInicial.startsWith('/admin');
 
 /** Endereço da tela aberta, como aparece no navegador */
-export const enderecoAtual = () => `/sysplan${rotaAtual === '/' ? '' : rotaAtual}`;
+export const enderecoAtual = () => window.parent.location.pathname + window.parent.location.search;
 
 /** Troca a página inteira (login, início do Napalma), não só o miolo */
 export const abrirForaDoQuadro = (endereco: string) => (window.top ?? window).location.assign(endereco);
+
+const avisar = (mensagem: { sysplan: 'rota'; rota: string } | { sysplan: 'janela'; aberta: boolean }) => {
+  if (window.parent !== window) window.parent.postMessage(mensagem, window.location.origin);
+};
+
+let janelas = 0;
+const contarJanela = (n: 1 | -1) => {
+  janelas += n;
+  avisar({ sysplan: 'janela', aberta: janelas > 0 });
+};
+/** Dentro de uma janela aberta (Dialog): o Napalma esconde o sininho e a foto, que ficariam por cima dela */
+export function AvisoJanela() {
+  useEffect(() => {
+    contarJanela(1);
+    return () => contarJanela(-1);
+  }, []);
+  return null;
+}
 
 export function SincroniaNapalma() {
   const { pathname, search } = useLocation();
@@ -23,9 +43,8 @@ export function SincroniaNapalma() {
   const rota = pathname + search;
 
   useEffect(() => {
-    rotaAtual = rota;
     window.scrollTo(0, 0);
-    if (window.parent !== window) window.parent.postMessage({ sysplan: 'rota', rota }, window.location.origin);
+    avisar({ sysplan: 'rota', rota });
   }, [rota]);
 
   useEffect(() => {

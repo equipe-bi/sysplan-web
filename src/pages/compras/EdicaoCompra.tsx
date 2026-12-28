@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { GRUPO_GERAL, useCombos, useEssentials, useGrupos } from '@/services/combos';
 import { calcLeadTime, calcMargem, defineTamanhoProduto, labelsInfo, validaCompra, type ParametroCusto } from '@/lib/regras';
-import { salvarFotoProduto } from '@/lib/cloudinary';
+import { salvarFotoProduto } from '@/lib/fotos';
 import { comprimirImagem, gravarArquivoLocal, pedirPastaLocal } from '@/lib/imagem';
 import { Button } from '@/components/ui/button';
 import { confirmar } from '@/components/ui/confirm';
@@ -174,7 +174,7 @@ export function EdicaoCompra({
     }
     if (!(await confirmar({ titulo: 'Salvar alterações', mensagem: 'Deseja salvar as alterações desta compra?', textoConfirmar: 'Salvar' }))) return;
 
-    // Foto: só agora (ao salvar) enviamos ao Cloudinary. Se houver foto pendente,
+    // Foto: só agora (ao salvar) enviamos ao depósito. Se houver foto pendente,
     // pedimos a pasta ANTES dos awaits longos para o explorer abrir de fato.
     const ref = form.cd_material_fornecedor ?? '';
     let dirHandle: any = null;
@@ -207,7 +207,7 @@ export function EdicaoCompra({
       return;
     }
 
-    // Envia a foto (comprimida) ao Cloudinary e grava a cópia local na pasta escolhida
+    // Envia a foto (comprimida) ao depósito do Napalma e grava a cópia local na pasta escolhida
     if (fotoBlob && ref) {
       try {
         await salvarFotoProduto(ref, fotoBlob);

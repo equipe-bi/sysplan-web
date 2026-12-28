@@ -3,14 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ImageOff, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
-import { buscarFotoProduto, salvarFotoProduto } from '@/lib/cloudinary';
+import { buscarFotoProduto, linkFoto, salvarFotoProduto } from '@/lib/fotos';
 import { comprimirImagem, salvarCopiaLocal } from '@/lib/imagem';
 import { Button } from '@/components/ui/button';
 import { confirmar } from '@/components/ui/confirm';
 import { cn } from '@/lib/utils';
 
 /**
- * Foto do produto por referência do fornecedor: banco de imagens (Cloudinary, mapeado em fotos_produto).
+ * Foto do produto por referência do fornecedor (depósito sysplan-fotos do Napalma, ligado por fotos_produto).
  */
 export function useFotoProduto(refFornecedor: string | null) {
   return useQuery({
@@ -19,6 +19,24 @@ export function useFotoProduto(refFornecedor: string | null) {
     staleTime: 5 * 60_000,
     queryFn: () => buscarFotoProduto(refFornecedor!).catch(() => null),
   });
+}
+
+/** Miniatura das listas; o link só é pedido quando a linha aparece */
+export function Miniatura({ arquivo }: { arquivo: string | null | undefined }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let vale = true;
+    setUrl(null);
+    if (arquivo) linkFoto(arquivo, 'mini').then((l) => vale && setUrl(l));
+    return () => {
+      vale = false;
+    };
+  }, [arquivo]);
+  return url ? (
+    <img src={url} alt="" loading="lazy" className="h-10 w-14 rounded border bg-white object-contain" onError={() => setUrl(null)} />
+  ) : (
+    <div className="h-10 w-14 rounded border border-dashed opacity-30" />
+  );
 }
 
 export function Imagem({
@@ -69,7 +87,7 @@ export function FotoInline({
   refFornecedor: string | null;
   altura?: number;
   permitirUpload?: boolean;
-  /** Quando true, selecionar a foto apenas a "prepara" — o envio ao Cloudinary
+  /** Quando true, selecionar a foto apenas a "prepara" — o envio
    *  ocorre quando o formulário-pai salvar (via commitFotoPendente). */
   deferir?: boolean;
   /** Notifica o pai do arquivo pendente (ou null quando limpo) */

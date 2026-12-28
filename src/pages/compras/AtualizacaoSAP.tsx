@@ -4,10 +4,10 @@ import { FileDown, FileUp, RefreshCw, Save, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase, fetchPaginasParalelo } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
+import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
 import { DataTable, type Coluna } from '@/components/DataTable';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
-import { PainelFiltros } from '@/components/ui/painel-filtros';
 import { confirmar } from '@/components/ui/confirm';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { exportarExcel, lerPlanilha } from '@/lib/exportar';
@@ -159,39 +159,24 @@ export default function AtualizacaoSAP() {
 
   return (
     <div className="space-y-4">
-      <div className="cabecalho">
-        <div>
-          <h1 className="titulo">Pedido SAP e Material Pai</h1>
-          <p className="subtitulo">
-            Atualize em massa pelo Excel ou com duplo clique na linha
-          </p>
-        </div>
-        <div className="acoes">
-          <Button variant="outline" onClick={() => refetch()}><RefreshCw /> Atualizar</Button>
-          <Button variant="outline" onClick={exportarModelo}><FileDown /> Exportar modelo</Button>
+      <Cabecalho titulo="Pedido SAP e Material Pai" dica="Atualize em massa pelo Excel ou com duplo clique na linha">
+          <Acao icone={RefreshCw} rotulo="Atualizar" soIcone onClick={() => refetch()} />
+          <Acao icone={FileDown} rotulo="Exportar modelo" onClick={exportarModelo} />
           {editavel && (
             <>
-              <Button loading={importando} onClick={() => document.getElementById('imp-sap')?.click()}>
-                <FileUp /> Importar em massa
-              </Button>
+              <Acao variant="default" icone={FileUp} rotulo="Importar em massa" loading={importando} onClick={() => document.getElementById('imp-sap')?.click()} />
               <input
                 id="imp-sap" type="file" accept=".xlsx,.xls,.csv" className="hidden"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) importar(f); e.target.value = ''; }}
               />
             </>
           )}
-        </div>
-      </div>
+      </Cabecalho>
 
-      <PainelFiltros>
-          <div className="col-span-2 w-96">
-            <Label>CD, PI, referência, pedido, material ou fornecedor</Label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
-              <Input className="pl-9" value={busca} onChange={(e) => setBusca(e.target.value)} />
-            </div>
-          </div>
-      </PainelFiltros>
+      <div className="faixa-busca relative sm:w-[420px] sm:max-w-none">
+        <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
+        <input type="search" className="!pl-8" placeholder="CD, PI, referência, pedido, material ou fornecedor" aria-label="Pesquisar" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      </div>
 
       <DataTable
         colunas={colunas}

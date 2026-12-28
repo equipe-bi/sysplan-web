@@ -4,6 +4,7 @@ import { FileDown, PlayCircle, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
+import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
 import { DataTable, type Coluna } from '@/components/DataTable';
 import { Button } from '@/components/ui/button';
 import { confirmar } from '@/components/ui/confirm';
@@ -11,7 +12,6 @@ import { Input, Label } from '@/components/ui/input';
 import { SearchInput } from '@/components/ui/search-input';
 import { Card, CardContent } from '@/components/ui/card';
 import { exportarExcel } from '@/lib/exportar';
-import { formatDate, formatNumber } from '@/lib/utils';
 
 export default function MultiplosEmbarques() {
   const { podeEditar, registraLog } = useAuth();
@@ -116,40 +116,29 @@ export default function MultiplosEmbarques() {
 
   return (
     <div className="space-y-4">
-      <div className="cabecalho">
-        <div>
-          <h1 className="titulo">Múltiplos Embarques</h1>
-          <p className="subtitulo">
-            Pedidos SAP com mais de um embarque. Clique na linha para informar o pedido ajustado.
-          </p>
-        </div>
-        <div className="acoes">
+      <Cabecalho titulo="Múltiplos Embarques" dica="Pedidos SAP com mais de um embarque. Clique na linha para informar o pedido ajustado">
           <label className="mr-2 flex shrink-0 items-center gap-2 whitespace-nowrap text-[13.5px]">
             <input type="checkbox" className="h-4 w-4" checked={soPendentes} onChange={(e) => setSoPendentes(e.target.checked)} />
             Somente pendentes ({totalPendentes})
           </label>
           {editavel && (
-            <Button
-              variant="secondary"
+            <Acao
+              icone={PlayCircle}
+              rotulo="Identificar novos"
               loading={alimentar.isPending}
               onClick={async () => {
                 if (await confirmar({ titulo: 'Identificar novos', mensagem: 'Isto apaga todos os pendentes (sem Pedido Ajustado) e reidentifica do zero. As linhas já ajustadas são preservadas. Continuar?', variante: 'destructive', textoConfirmar: 'Reidentificar' })) {
                   alimentar.mutate();
                 }
               }}
-            >
-              <PlayCircle /> Identificar novos
-            </Button>
+            />
           )}
-          <Button variant="outline" onClick={exportarPendentes}>
-            <FileDown /> Pendentes de abertura
-          </Button>
-        </div>
-      </div>
+          <Acao icone={FileDown} rotulo="Pendentes de abertura" onClick={exportarPendentes} />
+      </Cabecalho>
 
       {editavel && selecionada && (
         <Card>
-          <CardContent className="filtros sm:p-4">
+          <CardContent className="campos-linha sm:p-4">
             <div><Label>Linha</Label><Input value={selecionada.codigo} disabled className="sm:w-24" /></div>
             <div><Label>Pedido Original</Label><Input value={selecionada.cd_pedido_sap ?? ''} disabled className="sm:w-40" /></div>
             <div><Label>Embarque</Label><Input value={selecionada.cd_embarque ?? ''} disabled className="sm:w-40" /></div>

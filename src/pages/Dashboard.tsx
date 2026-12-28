@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase, fetchPaginasParalelo } from '@/lib/supabase';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label, Select } from '@/components/ui/input';
+import { Cabecalho } from '@/components/layout/Cabecalho';
+import { FiltroLista } from '@/components/ui/filtro';
 import { PainelFiltros } from '@/components/ui/painel-filtros';
 import { Skeleton } from '@/components/ui/misc';
 import { cn, formatCompacto, formatDate, formatNumber, hojeISO } from '@/lib/utils';
@@ -172,7 +173,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <h1 className="titulo">Compras e importação</h1>
+      <Cabecalho titulo="Compras e importação" />
 
       <section className="grid grid-cols-2 overflow-hidden rounded-2xl bg-sys text-sys-fg shadow-card sm:grid-cols-3">
         {celulas.map((c, i) => (
@@ -191,19 +192,10 @@ export default function Dashboard() {
         ))}
       </section>
 
-      <PainelFiltros titulo="Filtros do recebimento">
-        <div className="w-48">
-          <Label>Canal</Label>
-          <Select value={fCanal} onChange={(e) => setFCanal(e.target.value)} placeholder="Todos" options={opcoes('dc_canal')} />
-        </div>
-        <div className="w-48">
-          <Label>Grupo</Label>
-          <Select value={fGrupo} onChange={(e) => setFGrupo(e.target.value)} placeholder="Todos" options={opcoes('dc_grupo')} />
-        </div>
-        <div className="w-48">
-          <Label>Griffe</Label>
-          <Select value={fGriffe} onChange={(e) => setFGriffe(e.target.value)} placeholder="Todas" options={opcoes('dc_griffe')} />
-        </div>
+      <PainelFiltros ativos={[fCanal, fGrupo, fGriffe].filter(Boolean).length} aoLimpar={() => { setFCanal(''); setFGrupo(''); setFGriffe(''); }}>
+        <FiltroLista rotulo="Canal" largura={150} value={fCanal} onChange={setFCanal} opcoes={opcoes('dc_canal')} />
+        <FiltroLista rotulo="Grupo" largura={150} value={fGrupo} onChange={setFGrupo} opcoes={opcoes('dc_grupo')} />
+        <FiltroLista rotulo="Griffe" todos="Todas" largura={150} value={fGriffe} onChange={setFGriffe} opcoes={opcoes('dc_griffe')} />
       </PainelFiltros>
 
       <div className="grid gap-4 lg:grid-cols-2">

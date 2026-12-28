@@ -4,11 +4,11 @@ import { CalendarSearch, FileDown, RefreshCw, Ship } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase, fetchAll } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
+import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
 import { DataTable, type Coluna } from '@/components/DataTable';
 import { Button } from '@/components/ui/button';
 import { confirmar } from '@/components/ui/confirm';
-import { Input, Label } from '@/components/ui/input';
-import { PainelFiltros } from '@/components/ui/painel-filtros';
+import { FiltroTexto } from '@/components/ui/filtro';
 import { Badge } from '@/components/ui/misc';
 import { exportarExcel } from '@/lib/exportar';
 import { formatDate, formatNumber, anoMes, cn } from '@/lib/utils';
@@ -202,40 +202,36 @@ export default function LancarAcompanhamento() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="titulo">Lançar no Follow-up Agente de Carga</h1>
-        <p className="subtitulo">
-          Busque pelo ano e mês do Revised Delivery. A conferência é por Material Pai e Pedido SAP.
-        </p>
-      </div>
-
-      <PainelFiltros titulo="Filtros e ações">
-          <div className="w-40">
-            <Label>AnoMês (Revised Delivery)</Label>
-            <Input
-              placeholder="Ex: 202608"
-              value={anoMesBusca}
-              onChange={(e) => { setAnoMesBusca(e.target.value.replace(/\D/g, '').slice(0, 6)); setBuscado(false); }}
+      <Cabecalho titulo="Lançar no Follow-up Agente de Carga" dica="A conferência é por Material Pai e Pedido SAP, pelo mês do Revised Delivery">
+        {buscado && (
+          <>
+            <Acao icone={RefreshCw} rotulo="Atualizar" soIcone onClick={() => refetch()} />
+            <Acao
+              icone={FileDown}
+              rotulo={'Exportar "a lançar"'}
+              onClick={() => {
+                exportarExcel(colunas.map((c) => ({ key: c.key, titulo: c.titulo })), aLancar, `SysPlan_ALancar_${anoMesBusca}`);
+                registraLog('LancarAcompanhamento - Exportacao A Lancar', 0, '', `${aLancar.length} linhas`);
+              }}
             />
-          </div>
-          <Button onClick={() => { if (!isValido) { toast.error('Informe o AnoMês no formato YYYYMM.'); return; } setBuscado(true); refetch(); }}>
-            <CalendarSearch /> Buscar
-          </Button>
-          {buscado && (
-            <>
-              <Button variant="outline" onClick={() => refetch()}><RefreshCw /> Atualizar</Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  exportarExcel(colunas.map((c) => ({ key: c.key, titulo: c.titulo })), aLancar, `SysPlan_ALancar_${anoMesBusca}`);
-                  registraLog('LancarAcompanhamento - Exportacao A Lancar', 0, '', `${aLancar.length} linhas`);
-                }}
-              >
-                <FileDown /> Exportar "a lançar"
-              </Button>
-            </>
-          )}
-      </PainelFiltros>
+          </>
+        )}
+      </Cabecalho>
+
+      <form
+        className="flex max-w-[360px] items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!isValido) { toast.error('Informe o AnoMês no formato YYYYMM.'); return; }
+          setBuscado(true);
+          refetch();
+        }}
+      >
+        <FiltroTexto rotulo="AnoMês (Revised Delivery)" numero largura={180} value={anoMesBusca} onChange={(v) => { setAnoMesBusca(v.slice(0, 6)); setBuscado(false); }} />
+        <Button type="submit" className="sm:h-8 sm:rounded-lg">
+          <CalendarSearch /> Buscar
+        </Button>
+      </form>
 
       {buscado && (
         <>

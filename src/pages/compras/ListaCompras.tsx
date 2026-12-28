@@ -14,22 +14,22 @@ import { toast } from 'sonner';
 import { supabase, fetchAll, fetchPaginasParalelo } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useCombos, useCompradores } from '@/services/combos';
+import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
 import { DataTable, type Coluna } from '@/components/DataTable';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Select } from '@/components/ui/input';
-import { SearchInput } from '@/components/ui/search-input';
-import { PainelFiltros } from '@/components/ui/painel-filtros';
+import { Input, Select } from '@/components/ui/input';
+import { FiltroLista, FiltroTexto } from '@/components/ui/filtro';
 import { confirmar } from '@/components/ui/confirm';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/misc';
 import { exportarExcel, exportarPdf, type ColunaExport } from '@/lib/exportar';
 import { anoMes, formatDateTime, formatNumber, formatPercent, hojeISO } from '@/lib/utils';
-import { miniaturaUrl } from '@/lib/cloudinary';
 import type { CompraLista, ConfigColuna } from '@/types';
 import { campoParaColuna, renderizador } from './colunas';
 import { CadastroMassa } from './CadastroMassa';
 import { EdicaoCompra } from './EdicaoCompra';
 import { EdicaoMassaCampo } from './EdicaoMassaCampo';
+import { Miniatura } from './FotoProduto';
 
 interface FiltroAvancado {
   campo: string;
@@ -204,7 +204,7 @@ export default function ListaCompras() {
 
   const opcoesGriffe = useMemo(() => opcoesRapidas('dc_griffe', 'fGriffe'), [baseFiltrada, fMaterialPai, fProcesso, fPedidoSap, fPINum]);
 
-  // Miniaturas: mapa ref fornecedor -> URL da foto (Cloudinary), carregado uma vez
+  // Miniaturas: mapa ref fornecedor -> arquivo da foto, carregado uma vez
   const { data: mapaFotos } = useQuery({
     queryKey: ['fotos_produto_mapa'],
     staleTime: 5 * 60_000,
@@ -214,7 +214,7 @@ export default function ListaCompras() {
         (i, f) => supabase.from('fotos_produto').select('cd_ref_fornecedor, url').order('cd_ref_fornecedor').range(i, f),
         count ?? 0,
       );
-      return new Map(linhas.map((l) => [l.cd_ref_fornecedor, miniaturaUrl(l.url)]));
+      return new Map(linhas.map((l) => [l.cd_ref_fornecedor, l.url]));
     },
   });
 
@@ -239,14 +239,7 @@ export default function ListaCompras() {
       key: '__foto',
       titulo: 'Foto',
       ordenavel: false,
-      render: (row) => {
-        const url = row.cd_material_fornecedor ? mapaFotos?.get(row.cd_material_fornecedor) : null;
-        return url ? (
-          <img src={url} alt="" loading="lazy" className="h-10 w-14 rounded border object-contain" />
-        ) : (
-          <div className="h-10 w-14 rounded border border-dashed opacity-30" />
-        );
-      },
+      render: (row) => <Miniatura arquivo={row.cd_material_fornecedor ? mapaFotos?.get(row.cd_material_fornecedor) : null} />,
     };
     const colUltAlteracao: Coluna<CompraLista> = {
       key: 'ult_alteracao_em',
@@ -357,96 +350,53 @@ export default function ListaCompras() {
     setCdEdicao(row.cd_compra);
   };
 
+  // o que já vem filtrado (comprador da pessoa e mês inicial) só conta quando muda
+  const mesInicialPadrao = String(anoMes(-10));
+  const filtrosAtivos =
+    [fPI, fGriffe, fMaterialPai, fProcesso, fRefFornecedor, fPedidoSap, fPINum].filter(Boolean).length +
+    Number(fPO !== filtroInicial) + Number(anoMesInicio !== mesInicialPadrao) + filtrosAvancados.length;
+  const limparFiltros = () => {
+    setFPO(filtroInicial);
+    setAnoMesInicio(mesInicialPadrao);
+    setFiltrosAvancados([]);
+    for (const limpar of [setFPI, setFGriffe, setFMaterialPai, setFProcesso, setFRefFornecedor, setFPedidoSap, setFPINum]) limpar('');
+  };
+
   return (
     <div className="space-y-4">
-      <div className="cabecalho">
-        <h1 className="titulo">Lista de Compras</h1>
-        <div className="acoes">
-          {editavel && (
-            <>
-              <Button onClick={() => setCdEdicao(0)}>
-                <Plus /> Novo Registro
-              </Button>
-              <Button variant="secondary" onClick={() => setColsModalOpen(true)}>
-                <Columns3 /> Colunas
-              </Button>
-              <Button variant="secondary" onClick={() => setCadastroMassa(true)}>
-                <Layers /> Cadastro em Massa
-              </Button>
-            </>
-          )}
-          <Button variant="outline" onClick={() => setDialogFiltros(true)}>
-            <Filter /> Mais filtros {filtrosAvancados.length > 0 && <Badge>{filtrosAvancados.length}</Badge>}
-          </Button>
-          <Button variant="outline" onClick={() => refetch()}>
-            <RefreshCw /> Atualizar
-          </Button>
-          <Button variant="outline" onClick={() => { exportarExcel(colunasExport, dadosExport, 'SysPlan_ListaCompras'); registraLog('ListaCompras - Exportacao Excel'); }}>
-            <FileSpreadsheet /> Excel
-          </Button>
-          <Button variant="outline" onClick={() => { exportarPdf(colunasExport, dadosExport, 'SysPlan_ListaCompras', 'SysPlan - Lista de Compras'); registraLog('ListaCompras - Exportacao PDF'); }}>
-            <FileText /> PDF
-          </Button>
-        </div>
-      </div>
+      <Cabecalho titulo="Lista de Compras">
+        {editavel && (
+          <>
+            <Acao variant="default" icone={Plus} rotulo="Novo Registro" onClick={() => setCdEdicao(0)} />
+            <Acao icone={Columns3} rotulo="Colunas" onClick={() => setColsModalOpen(true)} />
+            <Acao icone={Layers} rotulo="Cadastro em Massa" onClick={() => setCadastroMassa(true)} />
+          </>
+        )}
+        <Acao icone={Filter} rotulo="Mais filtros" onClick={() => setDialogFiltros(true)}>
+          {filtrosAvancados.length > 0 && <Badge>{filtrosAvancados.length}</Badge>}
+        </Acao>
+        <Acao icone={RefreshCw} rotulo="Atualizar" soIcone onClick={() => refetch()} />
+        <Acao icone={FileSpreadsheet} rotulo="Excel" onClick={() => { exportarExcel(colunasExport, dadosExport, 'SysPlan_ListaCompras'); registraLog('ListaCompras - Exportacao Excel'); }} />
+        <Acao icone={FileText} rotulo="PDF" onClick={() => { exportarPdf(colunasExport, dadosExport, 'SysPlan_ListaCompras', 'SysPlan - Lista de Compras'); registraLog('ListaCompras - Exportacao PDF'); }} />
+      </Cabecalho>
 
-      <PainelFiltros>
-          <div className="w-44">
-            <Label>Comprador</Label>
-            <Select value={fPO} onChange={(e) => setFPO(e.target.value)} placeholder="Todos" options={listaCompradores} />
-          </div>
-          <div className="w-44">
-            <Label>Grupo Produto</Label>
-            <Select value={fPI} onChange={(e) => setFPI(e.target.value)} placeholder="Todos" options={listaCompradorGrupos} />
-          </div>
-          <div className="w-28">
-            <Label>AnoMês início</Label>
-            <Input value={anoMesInicio} onChange={(e) => setAnoMesInicio(e.target.value.replace(/\D/g, ''))} />
-          </div>
-          <div className="w-36">
-            <Label>Pedido SAP</Label>
-            <SearchInput value={fPedidoSap} onChange={(e) => setFPedidoSap(e.target.value)} onClear={() => setFPedidoSap('')} />
-          </div>
-          <div className="w-32">
-            <Label>PI</Label>
-            <SearchInput value={fPINum} onChange={(e) => setFPINum(e.target.value)} onClear={() => setFPINum('')} />
-          </div>
-          <div className="w-40">
-            <Label>Griffe</Label>
-            <Select value={fGriffe} onChange={(e) => setFGriffe(e.target.value)} placeholder="Todas" options={opcoesGriffe} />
-          </div>
-          <div className="w-32">
-            <Label>Material Pai</Label>
-            <SearchInput value={fMaterialPai} onChange={(e) => setFMaterialPai(e.target.value)} onClear={() => setFMaterialPai('')} />
-          </div>
-          <div className="w-32">
-            <Label>Processo FUP</Label>
-            <SearchInput value={fProcesso} onChange={(e) => setFProcesso(e.target.value)} onClear={() => setFProcesso('')} />
-          </div>
-          <div className="w-40">
-            <Label>Ref Fornecedor</Label>
-            <SearchInput value={fRefFornecedor} onChange={(e) => setFRefFornecedor(e.target.value)} onClear={() => setFRefFornecedor('')} />
-          </div>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setFPO(filtroInicial);
-              setFPI('');
-              setAnoMesInicio(String(anoMes(-10)));
-              setFiltrosAvancados([]);
-              setFGriffe('');
-              setFMaterialPai('');
-              setFProcesso('');
-              setFRefFornecedor('');
-              setFPedidoSap('');
-              setFPINum('');
-            }}
-          >
-            Limpar filtros
-          </Button>
-      </PainelFiltros>
-
-      {selecionadas.size >= 2 && editavel && (
+      <DataTable
+        filtros={
+          <>
+            <FiltroLista rotulo="Comprador" largura={112} value={fPO} onChange={setFPO} opcoes={listaCompradores} />
+            <FiltroLista rotulo="Grupo" largura={84} value={fPI} onChange={setFPI} opcoes={listaCompradorGrupos} />
+            <FiltroTexto rotulo="AnoMês início" numero largura={106} value={anoMesInicio} onChange={setAnoMesInicio} />
+            <FiltroTexto rotulo="Pedido SAP" largura={96} value={fPedidoSap} onChange={setFPedidoSap} />
+            <FiltroTexto rotulo="PI" largura={64} value={fPINum} onChange={setFPINum} />
+            <FiltroLista rotulo="Griffe" todos="Todas" largura={82} value={fGriffe} onChange={setFGriffe} opcoes={opcoesGriffe} />
+            <FiltroTexto rotulo="Material Pai" largura={98} value={fMaterialPai} onChange={setFMaterialPai} />
+            <FiltroTexto rotulo="Processo FUP" largura={108} value={fProcesso} onChange={setFProcesso} />
+            <FiltroTexto rotulo="Ref Fornecedor" largura={114} value={fRefFornecedor} onChange={setFRefFornecedor} />
+          </>
+        }
+        filtrosAtivos={filtrosAtivos}
+        aoLimparFiltros={limparFiltros}
+        faixa={selecionadas.size >= 2 && editavel && (
         <EdicaoMassaCampo
           selecionadas={selecionadas}
           grupos={gruposSelecionados}
@@ -459,9 +409,7 @@ export default function ListaCompras() {
             qc.invalidateQueries({ queryKey: ['compras_lista'] });
           }}
         />
-      )}
-
-      <DataTable
+        )}
         colunas={[
           ...colunas,
           ...(editavel
