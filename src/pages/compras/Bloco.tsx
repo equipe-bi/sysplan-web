@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-/** Cor de cada grupo de campos, a mesma do Sysplan desde o Access: a borda (mais grossa à esquerda) e o título */
+/** Cor de cada grupo de campos, a mesma do Sysplan desde o Access: a borda (mais grossa à esquerda), o título e um fundo leve */
 const CORES = {
-  ambar: { borda: 'border-amber-500/70', titulo: 'text-amber-700 dark:text-amber-300' },
-  ciano: { borda: 'border-cyan-500/70', titulo: 'text-cyan-700 dark:text-cyan-300' },
-  violeta: { borda: 'border-violet-500/70', titulo: 'text-violet-700 dark:text-violet-300' },
-  verde: { borda: 'border-emerald-500/70', titulo: 'text-emerald-700 dark:text-emerald-300' },
-  rosa: { borda: 'border-pink-500/70', titulo: 'text-pink-700 dark:text-pink-300' },
-  marrom: { borda: 'border-orange-700/70', titulo: 'text-orange-800 dark:text-orange-300' },
-  cinza: { borda: 'border-slate-400/70', titulo: 'text-slate-600 dark:text-slate-300' },
+  ambar: { borda: 'border-amber-500/70 bg-amber-500/[0.05]', titulo: 'text-amber-700 dark:text-amber-300' },
+  ciano: { borda: 'border-cyan-500/70 bg-cyan-500/[0.05]', titulo: 'text-cyan-700 dark:text-cyan-300' },
+  violeta: { borda: 'border-violet-500/70 bg-violet-500/[0.05]', titulo: 'text-violet-700 dark:text-violet-300' },
+  verde: { borda: 'border-emerald-500/70 bg-emerald-500/[0.05]', titulo: 'text-emerald-700 dark:text-emerald-300' },
+  rosa: { borda: 'border-pink-500/70 bg-pink-500/[0.05]', titulo: 'text-pink-700 dark:text-pink-300' },
+  marrom: { borda: 'border-orange-700/70 bg-orange-700/[0.05]', titulo: 'text-orange-800 dark:text-orange-300' },
+  cinza: { borda: 'border-slate-400/70 bg-slate-400/[0.05]', titulo: 'text-slate-600 dark:text-slate-300' },
 } as const;
 
 /** Grupo de campos do formulário: título pequeno e campos compactos com o rótulo à esquerda */

@@ -12,11 +12,11 @@ import { Button } from '@/components/ui/button';
 import { confirmar } from '@/components/ui/confirm';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/misc';
-import { formatDate, formatNumber, formatPercent, hojeISO } from '@/lib/utils';
+import { formatDate, formatNumber, hojeISO } from '@/lib/utils';
 import { GRUPOS_RELOGIO, type Compra } from '@/types';
 import { Bloco, CampoLinha, CTRL } from './Bloco';
 import { FotoInline } from './FotoProduto';
+import { ResumoCompra, StatusCompra } from './ResumoCompra';
 
 const VAZIA: Partial<Compra> = {
   dc_status: 'ABERTO',
@@ -295,12 +295,24 @@ export function EdicaoCompra({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-3">
             {novo ? 'Nova Compra' : `Compra ${cdCompra}`}
+            {(novo || !!form.cd_compra) && <StatusCompra status={form.dc_status} />}
           </DialogTitle>
         </DialogHeader>
 
+        <ResumoCompra
+          form={form}
+          totalFob={totalFob}
+          margem={margem}
+          leadTime={leadTime}
+          fup={fupGeral}
+          carregando={!novo && !form.cd_compra}
+          foto={
+            <FotoInline refFornecedor={form.cd_material_fornecedor ?? null} materialPai={form.cd_material_pai ?? null} altura={196} preencher permitirUpload deferir onPendenteChange={setFotoPendente} />
+          }
+        />
+
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Coluna 1 */}
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Bloco titulo="Classificação" cor="ambar">
               {Combo({ campo: 'dc_status', label: 'Status', tipo: 'STATUS' })}
               {Combo({ campo: 'dc_canal', label: 'Canal', tipo: 'CANAL' })}
@@ -325,6 +337,26 @@ export function EdicaoCompra({
               {Combo({ campo: 'dc_formato', label: 'Formato', tipo: 'FORMATO', grupoCombo: cdGrupo })}
               {Combo({ campo: 'dc_sexo', label: 'Sexo', tipo: 'SEXO' })}
             </Bloco>
+            <Bloco titulo="Datas / Logística" cor="marrom">
+              {Data({ campo: 'dt_delivery', label: 'Delivery' })}
+              {Data({ campo: 'dt_revised_delivery', label: 'Revised Deliv.' })}
+              {Combo({ campo: 'dc_modal', label: 'Modal', tipo: 'MODAL', grupoCombo: cdGrupo })}
+              {recebimentoTravado ? (
+                <CampoLinha label="Recebimento">
+                  <Input
+                    className={CTRL}
+                    value={formatDate(form.dt_recebimento)}
+                    disabled
+                    title="Recebimento já ocorrido — só pode ser corrigido na tela Checks de Recebimento"
+                  />
+                </CampoLinha>
+              ) : (
+                Data({ campo: 'dt_recebimento', label: 'Recebimento' })
+              )}
+              {Combo({ campo: 'dc_fup_produto', label: 'FUP Produto', tipo: 'FUP PRODUTO' })}
+            </Bloco>
+          </div>
+          <div className="min-w-0 space-y-2">
             <Bloco titulo="Produto" cor="ciano">
               {Fixo({ label: 'Grupo Plan', valor: form.dc_grupo_planejamento })}
               {Combo({ campo: 'dc_segmentacao', label: 'Segmentação', tipo: 'SEGMENTACAO' })}
@@ -351,16 +383,12 @@ export function EdicaoCompra({
               {Fixo({ label: 'Tamanho', valor: tamanho })}
             </Bloco>
           </div>
-
-          {/* Coluna 2 */}
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Bloco titulo="Valores" cor="violeta">
               {Numero({ campo: 'nr_quantidade', label: 'Quantidade' })}
               {Numero({ campo: 'nr_fob_negociado', label: 'Fob Negociado' })}
-              {Fixo({ label: 'Total FOB', valor: formatNumber(totalFob) })}
               {Fixo({ label: 'Fob SAP', valor: formatNumber(fobCalc) })}
               {Numero({ campo: 'nr_preco_varejo', label: 'Preço Varejo' })}
-              {Fixo({ label: 'Margem', valor: formatPercent(margem) })}
             </Bloco>
             <Bloco titulo="Fornecedor" cor="verde">
               {Combo({ campo: 'dc_fornecedor', label: 'Fornecedor', tipo: 'FORNECEDOR' })}
@@ -369,6 +397,15 @@ export function EdicaoCompra({
               {Texto({ campo: 'cd_pedido_sap', label: 'Pedido SAP' })}
               {Texto({ campo: 'cd_material_pai', label: 'Material Pai' })}
             </Bloco>
+            <Bloco titulo="Observações" cor="cinza">
+              <Textarea
+                className="min-h-[88px] text-[13px]"
+                value={form.dc_observacao ?? ''}
+                onChange={(e) => set('dc_observacao', e.target.value)}
+              />
+            </Bloco>
+          </div>
+          <div className="min-w-0 space-y-2">
             {GRUPOS_RELOGIO.includes(form.dc_grupo ?? '') ? (
               <Bloco titulo="Relógios" cor="rosa">
                 {/* Tipo Pulseira — combo TIPO PULSEIRA */}
@@ -439,81 +476,30 @@ export function EdicaoCompra({
                 </CampoLinha>
               </Bloco>
             )}
-          </div>
-
-          {/* Coluna 3 */}
-          <div className="space-y-2">
-            <Bloco titulo="Datas / Logística" cor="marrom">
-              {Data({ campo: 'dt_delivery', label: 'Delivery' })}
-              {Data({ campo: 'dt_revised_delivery', label: 'Revised Deliv.' })}
-              {Combo({ campo: 'dc_modal', label: 'Modal', tipo: 'MODAL', grupoCombo: cdGrupo })}
-              {recebimentoTravado ? (
-                <CampoLinha label="Recebimento">
-                  <Input
-                    className={CTRL}
-                    value={formatDate(form.dt_recebimento)}
-                    disabled
-                    title="Recebimento já ocorrido — só pode ser corrigido na tela Checks de Recebimento"
-                  />
-                </CampoLinha>
-              ) : (
-                Data({ campo: 'dt_recebimento', label: 'Recebimento' })
-              )}
-              {Fixo({ label: 'Lead Time', valor: leadTime })}
-            </Bloco>
-            <Bloco titulo="Follow-up / Comex" cor="cinza">
-              {Fixo({ label: 'Status Comex', valor: fupGeral?.status_calc ?? '' })}
-              {Fixo({ label: 'Processo', valor: fupGeral?.processo_calc ?? '' })}
-              {Fixo({ label: 'Embarque', valor: formatDate(fupGeral?.embarque_calc ?? fupGeral?.prev_embarque_calc) })}
-              {Fixo({ label: 'Atraque', valor: formatDate(fupGeral?.atraque_calc ?? fupGeral?.prev_atraque_calc) })}
-              {Combo({ campo: 'dc_fup_produto', label: 'FUP Produto', tipo: 'FUP PRODUTO' })}
-            </Bloco>
-            <Bloco titulo="Observações" cor="cinza">
-              <Textarea
-                className="min-h-[88px] text-[13px]"
-                value={form.dc_observacao ?? ''}
-                onChange={(e) => set('dc_observacao', e.target.value)}
-              />
-            </Bloco>
-          </div>
-
-          {/* Coluna 4: foto e cores */}
-          <div className="space-y-2">
-            <Bloco titulo="Foto" cor="cinza">
-              <FotoInline refFornecedor={form.cd_material_fornecedor ?? null} materialPai={form.cd_material_pai ?? null} altura={170} permitirUpload deferir onPendenteChange={setFotoPendente} />
-              <p className="truncate text-center text-[12px] text-muted-foreground">{form.cd_material_fornecedor}</p>
-            </Bloco>
             <Bloco titulo="Cores (Pedido SAP)" cor="cinza">
-              <div className="max-h-40 overflow-y-auto scrollbar-thin text-[12.5px]">
-                {coresSap && coresSap.length > 0 ? (
-                  <table className="w-full">
-                    <thead>
-                      <tr className="text-left text-muted-foreground">
-                        <th className="rotulo pb-1 pr-1">SKU</th>
-                        <th className="rotulo pb-1 pr-1">COR1</th>
-                        <th className="rotulo pb-1">COR2</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {coresSap.map((c: any) => (
-                        <tr key={c.cd_material}>
-                          <td className="pr-1">{c.cd_material}</td>
-                          <td className="pr-1">{c.dc_cor_lente_solar ?? ''}</td>
-                          <td>{c.dc_cor_armacao ?? ''}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : (
-                  <p className="py-2 text-center text-muted-foreground">Sem SKUs no extrator SAP</p>
-                )}
-              </div>
+              {coresSap && coresSap.length > 0 ? (
+                <ul className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto scrollbar-thin">
+                  {coresSap.map((c: any) => {
+                    const material = form.cd_material_pai ?? '';
+                    const cor = material && c.cd_material.startsWith(material) ? c.cd_material.slice(material.length).trim() : '';
+                    const nomes = [c.dc_cor_lente_solar, c.dc_cor_armacao].filter(Boolean).join(' / ');
+                    return (
+                      <li key={c.cd_material} className="rounded-lg border bg-card px-2 py-1 text-[12.5px] text-muted-foreground tabular">
+                        {cor ? material : c.cd_material} {cor && <b className="font-semibold text-foreground">{cor}</b>}
+                        {nomes && <span className="block text-[11.5px]">{nomes}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="py-2 text-center text-[12.5px] text-muted-foreground">Sem SKUs no extrator SAP</p>
+              )}
             </Bloco>
           </div>
         </div>
 
         {/* Rodapé: Essential + Aprovação Cor + Salvar */}
-        <div className="flex flex-wrap items-end gap-3 border-t pt-3">
+        <div className="flex flex-wrap items-end gap-3 border-t bg-card pt-3 sm:sticky sm:-bottom-6 sm:z-10 sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">
           <div className="flex min-w-0 basis-full items-end gap-1 sm:min-w-72 sm:flex-1 sm:basis-auto">
             <div className="flex-1">
               <Label>Essential</Label>
@@ -539,7 +525,6 @@ export function EdicaoCompra({
             <Label>Aprovação Cor</Label>
             <Select className={CTRL} value={form.dc_aprovacao_cor ?? ''} onChange={(e) => set('dc_aprovacao_cor', e.target.value)} placeholder="" options={['SIM', 'NAO', 'PENDENTE']} />
           </div>
-          {fupGeral?.status_calc && <Badge variant="secondary">{fupGeral.status_calc}</Badge>}
           <div className="ml-auto flex gap-2">
             <Button variant="outline" onClick={() => onFechar(false)}>Fechar</Button>
             <Button onClick={salvar} loading={salvando}>Salvar</Button>

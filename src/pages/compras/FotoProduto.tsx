@@ -44,11 +44,14 @@ export function Imagem({
   url,
   refFornecedor,
   altura,
+  preencher = false,
   className,
 }: {
   url: string | null | undefined;
   refFornecedor: string;
   altura: number;
+  /** ocupa toda a altura da coluna, com `altura` de mínimo; a janela não pula quando a foto chega */
+  preencher?: boolean;
   className?: string;
 }) {
   const [erro, setErro] = useState(false);
@@ -59,29 +62,31 @@ export function Imagem({
     return (
       <div
         className={cn('flex w-full flex-col items-center justify-center gap-1 rounded-xl border text-subtle', className)}
-        style={{ height: altura }}
+        style={preencher ? { height: '100%', minHeight: altura } : { height: altura }}
       >
         <ImageOff className="h-5 w-5" />
         <span className="text-[12px]">Sem foto</span>
       </div>
     );
   }
-  return (
+  const imagem = (
     <img
       key={url}
       src={url}
       alt={refFornecedor}
-      className={cn('w-full rounded-xl border bg-white object-contain', className)}
-      style={{ maxHeight: altura }}
+      className={cn('w-full rounded-xl border bg-white object-contain', preencher && 'absolute inset-0 h-full', className)}
+      style={preencher ? undefined : { maxHeight: altura }}
       onError={() => setErro(true)}
     />
   );
+  return preencher ? <div className="relative h-full" style={{ minHeight: altura }}>{imagem}</div> : imagem;
 }
 
 export function FotoInline({
   refFornecedor,
   materialPai = null,
   altura = 160,
+  preencher = false,
   permitirUpload = false,
   deferir = false,
   onPendenteChange,
@@ -89,6 +94,7 @@ export function FotoInline({
   refFornecedor: string | null;
   materialPai?: string | null;
   altura?: number;
+  preencher?: boolean;
   permitirUpload?: boolean;
   /** Quando true, selecionar a foto apenas a "prepara" — o envio
    *  ocorre quando o formulário-pai salvar (via commitFotoPendente). */
@@ -184,8 +190,10 @@ export function FotoInline({
   };
 
   return (
-    <div className="space-y-1">
-      <Imagem url={previewPendente ?? url} refFornecedor={refFornecedor ?? ''} altura={altura} />
+    <div className={cn(preencher ? 'flex h-full flex-col gap-1' : 'space-y-1')}>
+      <div className={cn(preencher && 'flex-1')}>
+        <Imagem url={previewPendente ?? url} refFornecedor={refFornecedor ?? ''} altura={altura} preencher={preencher} />
+      </div>
       {pendente && (
         <p className="text-center text-[12px] font-medium">Foto será enviada ao salvar</p>
       )}
