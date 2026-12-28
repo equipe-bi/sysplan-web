@@ -19,7 +19,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [permissoes, setPermissoes] = useState<Permissao[]>([]);
   const [carregando, setCarregando] = useState(true);
 
-  // quem está logado vem do Napalma; o perfil e as permissões por tela são do Sysplan
+  // quem está logado, o perfil e as telas são definidos na Administração do Napalma; aqui só se lê
   useEffect(() => {
     let ativo = true;
     (async () => {
@@ -35,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         supabase.from('permissoes').select('*').eq('usuario_id', id),
       ]);
       if (!ativo) return;
-      setUsuario(u && !u.bloqueado ? (u as Usuario) : null);
+      setUsuario((u as Usuario) ?? null);
       setPermissoes((p as Permissao[]) ?? []);
       setCarregando(false);
       if (u) supabase.rpc('fn_registra_transacao', { p_transacao: 'Entrada' }).then(() => {});

@@ -14,8 +14,6 @@ import MultiplosEmbarques from '@/pages/comex/MultiplosEmbarques';
 import ChecksRecebimento from '@/pages/comex/ChecksRecebimento';
 import CadastroPDV from '@/pages/pdv/CadastroPDV';
 import Design from '@/pages/design/Design';
-import AdminUsuarios from '@/pages/admin/Usuarios';
-import AdminPermissoes from '@/pages/admin/Permissoes';
 import AdminParametros from '@/pages/admin/Parametros';
 import AdminImportacoes from '@/pages/admin/Importacoes';
 import AdminLogs from '@/pages/admin/Logs';
@@ -35,7 +33,7 @@ function Protegida({ tela, children }: { tela: string | null; children: React.Re
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-2 px-6 text-center">
         <p className="text-[17px] font-semibold tracking-[-0.015em]">Não foi possível abrir o Sysplan</p>
-        <p className="text-sm text-muted-foreground">Seu acesso pode estar bloqueado. Fale com o administrador do Sysplan ou tente de novo.</p>
+        <p className="text-sm text-muted-foreground">Tente de novo. Se continuar, fale com um administrador do Napalma.</p>
         <a href="/" target="_top" className="mt-2 text-sm font-medium underline underline-offset-4">Voltar ao Napalma</a>
       </div>
     );
@@ -44,7 +42,7 @@ function Protegida({ tela, children }: { tela: string | null; children: React.Re
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-2 text-muted-foreground">
         <p className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">Acesso negado</p>
-        <p className="text-sm">Você não possui permissão para esta tela. Contate o administrador.</p>
+        <p className="text-sm">Esta tela não está liberada para você. Peça a um administrador do Napalma.</p>
       </div>
     );
   }
@@ -73,8 +71,6 @@ export default function App() {
         <Route path="/checks-recebimento" element={<Protegida tela="checks_recebimento"><ChecksRecebimento /></Protegida>} />
         <Route path="/cadastro-pdv" element={<Protegida tela="cadastro_pdv"><CadastroPDV /></Protegida>} />
         <Route path="/design" element={<Protegida tela="design"><Design /></Protegida>} />
-        <Route path="/admin/usuarios" element={<Protegida tela="admin_usuarios"><AdminUsuarios /></Protegida>} />
-        <Route path="/admin/permissoes" element={<Protegida tela="admin_permissoes"><AdminPermissoes /></Protegida>} />
         <Route path="/admin/parametros" element={<Protegida tela="admin_parametros"><AdminParametros /></Protegida>} />
         <Route path="/admin/importacoes" element={<Protegida tela="admin_importacoes"><AdminImportacoes /></Protegida>} />
         <Route path="/admin/logs" element={<Protegida tela="admin_logs"><AdminLogs /></Protegida>} />

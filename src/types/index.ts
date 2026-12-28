@@ -8,15 +8,7 @@ export interface Usuario {
   login_rede: string | null;
   filtro_comprador: string | null;
   perfil: Perfil;
-  bloqueado: boolean;
   criado_em: string;
-}
-
-export interface Tela {
-  codigo: string;
-  nome: string;
-  grupo: string;
-  ordem: number;
 }
 
 export interface Permissao {

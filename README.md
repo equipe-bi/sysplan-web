@@ -18,14 +18,14 @@ segura e multiusuário.
 O Sysplan passa a abrir dentro do Napalma, em `/sysplan`, com o banco e o login de lá. O que muda em relação ao resto
 deste arquivo:
 
-- não há tela de login, cadastro de pessoa nem senha aqui: quem inclui é a Administração do Napalma (módulo Sysplan);
-  aqui ficam só o perfil e as permissões por tela;
+- não há login, cadastro de pessoa, senha nem permissões aqui: quem entra e o que cada pessoa vê ou edita se define na
+  Administração do Napalma. Este site só lê (`src/context/AuthContext.tsx`);
 - o navegador não fala com o Supabase: tudo passa por `/api/sysplan` do Napalma, que confere a sessão;
 - as tabelas ficam no schema `sysplan` do banco do Napalma. A migração que vale é a do repositório Painel-BI
   (`20261228120000_sysplan_area`); as de `supabase/` daqui são do projeto antigo;
 - `scripts/` (carga do Access) ainda aponta para o projeto antigo e será adaptado na etapa da carga;
 - não há menu nem topo aqui: são do Napalma. O site abre num quadro dentro da página `/sysplan` (`src/lib/napalma.tsx`).
-  Tela nova entra em `src/App.tsx` e no menu do Napalma (`NAV_SYSPLAN`);
+  Tela nova entra em `src/App.tsx` e no Napalma: `sysplan.telas`, `TELAS_SYSPLAN` e `NAV_SYSPLAN`;
 - fonte, cores e medidas são as do Napalma (`src/index.css`); o tema claro ou escuro também vem de lá;
 - detalhes em `CONTEXTO_SYSPLAN.md`, no repositório Painel-BI.
 
@@ -55,15 +55,14 @@ planilha do despachante Hoffen).
   checks de consistência (PI/PO duplicado, volume, FUP fora do Sysplan).
 - **Cadastro de PI** — leitura da Proforma Invoice em Excel, com extração de campos,
   foto e mapa de cores.
-- **Administração** — usuários, permissões por tela, parâmetros, importações e logs.
+- **Administração** — parâmetros, importações e logs (pessoas e permissões ficam no Napalma).
 - **Fotos de produto** — comprimidas para ≤ 300 KB antes do upload (Cloudinary), com
   cópia local opcional na máquina do usuário.
 
 ## 🔒 Segurança
 
 - **RLS** habilitada em todas as tabelas; acesso por `fn_tem_permissao(tela, editar)`.
-- Novos usuários **sempre** nascem com perfil `usuario` (o trigger ignora o perfil
-  enviado no cadastro); promoção a admin só por um administrador.
+- Pessoas e permissões são cópia do Napalma, feita no banco; o site não grava nelas.
 - **Headers** no `vercel.json`: CSP restritivo, `X-Frame-Options: DENY`,
   `Referrer-Policy`, `Permissions-Policy` e HSTS.
 - Segredos (service_role, API secret do Cloudinary) ficam **apenas** em `.env.migration`
@@ -124,8 +123,8 @@ src/
 
 | Perfil | Acesso |
 | --- | --- |
-| **Administrador** | Total. Gerencia usuários, permissões por tela, parâmetros, importações e logs. |
-| **Usuário** | Somente as telas liberadas em *Administração → Permissões* (visualizar/editar por tela), aplicado no banco via RLS. |
+| **Administrador** | Total. É o administrador do Napalma. |
+| **Usuário** | Somente as telas liberadas na Administração do Napalma (ver ou editar por tela), aplicado no banco via RLS. |
 
 ## 🔌 Fontes externas do legado
 
