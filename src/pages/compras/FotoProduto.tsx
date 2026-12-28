@@ -10,14 +10,15 @@ import { confirmar } from '@/components/ui/confirm';
 import { cn } from '@/lib/utils';
 
 /**
- * Foto do produto por referência do fornecedor (depósito sysplan-fotos do Napalma, ligado por fotos_produto).
+ * Foto do produto por referência do fornecedor ou, sem ela, do material pai (depósito sysplan-fotos do Napalma, ligado
+ * por fotos_produto).
  */
-export function useFotoProduto(refFornecedor: string | null) {
+export function useFotoProduto(refFornecedor: string | null, materialPai: string | null = null) {
   return useQuery({
-    queryKey: ['foto_produto', refFornecedor],
-    enabled: !!refFornecedor,
+    queryKey: ['foto_produto', refFornecedor, materialPai],
+    enabled: !!refFornecedor || !!materialPai,
     staleTime: 5 * 60_000,
-    queryFn: () => buscarFotoProduto(refFornecedor!).catch(() => null),
+    queryFn: () => buscarFotoProduto(refFornecedor, materialPai).catch(() => null),
   });
 }
 
@@ -79,12 +80,14 @@ export function Imagem({
 
 export function FotoInline({
   refFornecedor,
+  materialPai = null,
   altura = 160,
   permitirUpload = false,
   deferir = false,
   onPendenteChange,
 }: {
   refFornecedor: string | null;
+  materialPai?: string | null;
   altura?: number;
   permitirUpload?: boolean;
   /** Quando true, selecionar a foto apenas a "prepara" — o envio
@@ -93,7 +96,8 @@ export function FotoInline({
   /** Notifica o pai do arquivo pendente (ou null quando limpo) */
   onPendenteChange?: (file: File | null) => void;
 }) {
-  const { data: url } = useFotoProduto(refFornecedor);
+  const { data: foto } = useFotoProduto(refFornecedor, materialPai);
+  const url = foto?.link;
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [enviando, setEnviando] = useState(false);
@@ -197,7 +201,8 @@ export function FotoInline({
           >
             <Upload className="h-3 w-3" /> {temFoto ? 'Substituir' : 'Incluir foto'}
           </Button>
-          {temFoto && (
+          {/* a foto do material serve a outras compras: aqui só se troca, não se exclui */}
+          {(pendente || (url && foto?.propria)) && (
             <Button
               variant="outline"
               size="sm"
@@ -228,11 +233,11 @@ export function FotoInline({
 
 /** Miniatura para o cabeçalho da lista (linha selecionada) */
 export function FotoCabecalho({ refFornecedor }: { refFornecedor: string | null }) {
-  const { data: url } = useFotoProduto(refFornecedor);
+  const { data: foto } = useFotoProduto(refFornecedor);
   if (!refFornecedor) return null;
   return (
     <div className="flex items-center gap-2 rounded-xl border bg-card px-2 py-1 shadow-card">
-      <Imagem url={url} refFornecedor={refFornecedor} altura={56} className="w-20" />
+      <Imagem url={foto?.link} refFornecedor={refFornecedor} altura={56} className="w-20" />
       <span className="max-w-28 truncate text-xs text-muted-foreground" title={refFornecedor}>
         {refFornecedor}
       </span>

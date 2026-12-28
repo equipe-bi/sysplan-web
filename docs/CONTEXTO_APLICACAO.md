@@ -25,19 +25,17 @@ Hoffen).
   componentes estilo shadcn/ui + Lucide Icons (sem emojis).
 - **Backend**: Supabase (PostgreSQL + Auth + Storage + Row Level Security). Não há
   servidor Node próprio — o "backend" é o Postgres com RLS, funções SQL (RPC) e views.
-- **Banco de imagens**: Cloudinary (fotos de produto), cloud `r1dihzpf`, upload não
-  assinado via preset `sysplan-fotos`.
+- **Banco de imagens**: depósito privado `sysplan-fotos` do Napalma (fotos de produto), com links
+  assinados pelo Napalma.
 - **Hospedagem**: Vercel (build estático do Vite). Deploy automático a cada push no
   repositório `equipe-bi/sysplan-web` (o `origin` faz push simultâneo para o fork
   pessoal e para o repo da organização).
 - **Idioma**: pt-BR em toda a interface. Datas dd/mm/yyyy, números com separador BR.
 
 ### Variáveis de ambiente
-- `.env` (vai para o navegador): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
-  `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`.
-- `.env.migration` (só scripts locais, nunca no navegador): `SUPABASE_SERVICE_ROLE_KEY`,
-  credenciais Cloudinary (API secret) e do admin inicial. **Nunca** expor a service_role
-  key nem o API secret no frontend.
+- `.env` (vai para o navegador): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
+- `.env.migration` (só scripts locais, nunca no navegador): `SUPABASE_SERVICE_ROLE_KEY`
+  e credenciais do admin inicial. **Nunca** expor a service_role key no frontend.
 
 ### Aplicação de SQL
 DDL (criar tabelas/views/funções) é aplicado **manualmente pelo usuário** no SQL Editor
@@ -76,7 +74,7 @@ Migração de dados e criação de admin usam a service_role key via scripts em 
   `prm_lista_compras` (config de colunas), `prm_cor_pi`/`prm_depara_campos_pi` (PI),
   `prm_modal_lancamento` (modais que devem ser lançados no agente de carga).
 - Cadastros: `cadastro_essential`, `depara_essential`, `cadastro_material(_pai)`.
-- Fotos: `fotos_produto` (ref do fornecedor → URL Cloudinary).
+- Fotos: `fotos_produto` (ref do fornecedor ou, sem foto dela, material pai → nome do arquivo).
 - Auth/admin: `usuarios` (espelha auth.users; perfil admin|usuario), `usuarios_legado`,
   `telas` (catálogo de telas), `permissoes` (por usuário e tela: ver/editar),
   `log_transacoes` (auditoria completa), `importacoes` (histórico de imports).
@@ -164,7 +162,7 @@ manutenção), Importações (bases externas: FUP Comex, SAP BW, materiais, PDV)
   signup); promoção a admin só por um admin. Recomenda-se desabilitar signup público no
   Supabase Auth.
 - **Headers de segurança** no `vercel.json`: CSP restritivo (default-src 'self';
-  connect só Supabase e Cloudinary; frame-ancestors 'none'), X-Frame-Options DENY,
+  connect só o próprio endereço; frame-ancestors 'none'), X-Frame-Options DENY,
   Referrer-Policy, Permissions-Policy, HSTS.
 - O token JWT fica no localStorage (padrão do Supabase JS em SPA); o CSP mitiga o vetor
   de XSS. Migração para cookies HttpOnly exigiria um servidor (SSR), fora do escopo atual.

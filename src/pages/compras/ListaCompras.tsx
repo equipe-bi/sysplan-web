@@ -204,7 +204,7 @@ export default function ListaCompras() {
 
   const opcoesGriffe = useMemo(() => opcoesRapidas('dc_griffe', 'fGriffe'), [baseFiltrada, fMaterialPai, fProcesso, fPedidoSap, fPINum]);
 
-  // Miniaturas: mapa ref fornecedor -> arquivo da foto, carregado uma vez
+  // Miniaturas: mapa ref fornecedor (ou material pai) -> arquivo da foto, carregado uma vez
   const { data: mapaFotos } = useQuery({
     queryKey: ['fotos_produto_mapa'],
     staleTime: 5 * 60_000,
@@ -239,7 +239,7 @@ export default function ListaCompras() {
       key: '__foto',
       titulo: 'Foto',
       ordenavel: false,
-      render: (row) => <Miniatura arquivo={row.cd_material_fornecedor ? mapaFotos?.get(row.cd_material_fornecedor) : null} />,
+      render: (row) => <Miniatura arquivo={mapaFotos?.get(row.cd_material_fornecedor ?? '') ?? mapaFotos?.get(row.cd_material_pai ?? '')} />,
     };
     const colUltAlteracao: Coluna<CompraLista> = {
       key: 'ult_alteracao_em',

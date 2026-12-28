@@ -301,7 +301,7 @@ export function EdicaoCompra({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* Coluna 1 */}
           <div className="space-y-2">
-            <Bloco titulo="Classificação">
+            <Bloco titulo="Classificação" cor="ambar">
               {Combo({ campo: 'dc_status', label: 'Status', tipo: 'STATUS' })}
               {Combo({ campo: 'dc_canal', label: 'Canal', tipo: 'CANAL' })}
               <CampoLinha label="Grupo">
@@ -325,7 +325,7 @@ export function EdicaoCompra({
               {Combo({ campo: 'dc_formato', label: 'Formato', tipo: 'FORMATO', grupoCombo: cdGrupo })}
               {Combo({ campo: 'dc_sexo', label: 'Sexo', tipo: 'SEXO' })}
             </Bloco>
-            <Bloco titulo="Produto">
+            <Bloco titulo="Produto" cor="ciano">
               {Fixo({ label: 'Grupo Plan', valor: form.dc_grupo_planejamento })}
               {Combo({ campo: 'dc_segmentacao', label: 'Segmentação', tipo: 'SEGMENTACAO' })}
               <CampoLinha label="Linha">
@@ -354,7 +354,7 @@ export function EdicaoCompra({
 
           {/* Coluna 2 */}
           <div className="space-y-2">
-            <Bloco titulo="Valores">
+            <Bloco titulo="Valores" cor="violeta">
               {Numero({ campo: 'nr_quantidade', label: 'Quantidade' })}
               {Numero({ campo: 'nr_fob_negociado', label: 'Fob Negociado' })}
               {Fixo({ label: 'Total FOB', valor: formatNumber(totalFob) })}
@@ -362,7 +362,7 @@ export function EdicaoCompra({
               {Numero({ campo: 'nr_preco_varejo', label: 'Preço Varejo' })}
               {Fixo({ label: 'Margem', valor: formatPercent(margem) })}
             </Bloco>
-            <Bloco titulo="Fornecedor">
+            <Bloco titulo="Fornecedor" cor="verde">
               {Combo({ campo: 'dc_fornecedor', label: 'Fornecedor', tipo: 'FORNECEDOR' })}
               {Texto({ campo: 'cd_pedido_fornecedor', label: 'PI' })}
               {Texto({ campo: 'cd_material_fornecedor', label: 'Ref Fornecedor' })}
@@ -370,7 +370,7 @@ export function EdicaoCompra({
               {Texto({ campo: 'cd_material_pai', label: 'Material Pai' })}
             </Bloco>
             {GRUPOS_RELOGIO.includes(form.dc_grupo ?? '') ? (
-              <Bloco titulo="Relógios">
+              <Bloco titulo="Relógios" cor="rosa">
                 {/* Tipo Pulseira — combo TIPO PULSEIRA */}
                 <CampoLinha label="Tipo Pulseira">
                   <Select className={CTRL} value={form.dc_tipo_pulseira ?? ''} onChange={(e) => set('dc_tipo_pulseira', e.target.value)} placeholder="" options={opcoes('TIPO PULSEIRA', cdGrupo)} />
@@ -414,7 +414,7 @@ export function EdicaoCompra({
                 </CampoLinha>
               </Bloco>
             ) : (
-              <Bloco titulo="Infos">
+              <Bloco titulo="Infos" cor="rosa">
                 {/* Info 7 foi unificado no campo Gaveta (comum a todos os grupos) */}
                 {infos.slice(0, 6).map((lbl, i) => {
                   const campo = `dc_info${i + 1}` as keyof Compra;
@@ -443,7 +443,7 @@ export function EdicaoCompra({
 
           {/* Coluna 3 */}
           <div className="space-y-2">
-            <Bloco titulo="Datas / Logística">
+            <Bloco titulo="Datas / Logística" cor="marrom">
               {Data({ campo: 'dt_delivery', label: 'Delivery' })}
               {Data({ campo: 'dt_revised_delivery', label: 'Revised Deliv.' })}
               {Combo({ campo: 'dc_modal', label: 'Modal', tipo: 'MODAL', grupoCombo: cdGrupo })}
@@ -461,14 +461,14 @@ export function EdicaoCompra({
               )}
               {Fixo({ label: 'Lead Time', valor: leadTime })}
             </Bloco>
-            <Bloco titulo="Follow-up / Comex">
+            <Bloco titulo="Follow-up / Comex" cor="cinza">
               {Fixo({ label: 'Status Comex', valor: fupGeral?.status_calc ?? '' })}
               {Fixo({ label: 'Processo', valor: fupGeral?.processo_calc ?? '' })}
               {Fixo({ label: 'Embarque', valor: formatDate(fupGeral?.embarque_calc ?? fupGeral?.prev_embarque_calc) })}
               {Fixo({ label: 'Atraque', valor: formatDate(fupGeral?.atraque_calc ?? fupGeral?.prev_atraque_calc) })}
               {Combo({ campo: 'dc_fup_produto', label: 'FUP Produto', tipo: 'FUP PRODUTO' })}
             </Bloco>
-            <Bloco titulo="Observações">
+            <Bloco titulo="Observações" cor="cinza">
               <Textarea
                 className="min-h-[88px] text-[13px]"
                 value={form.dc_observacao ?? ''}
@@ -479,11 +479,11 @@ export function EdicaoCompra({
 
           {/* Coluna 4: foto e cores */}
           <div className="space-y-2">
-            <Bloco titulo="Foto">
-              <FotoInline refFornecedor={form.cd_material_fornecedor ?? null} altura={170} permitirUpload deferir onPendenteChange={setFotoPendente} />
+            <Bloco titulo="Foto" cor="cinza">
+              <FotoInline refFornecedor={form.cd_material_fornecedor ?? null} materialPai={form.cd_material_pai ?? null} altura={170} permitirUpload deferir onPendenteChange={setFotoPendente} />
               <p className="truncate text-center text-[12px] text-muted-foreground">{form.cd_material_fornecedor}</p>
             </Bloco>
-            <Bloco titulo="Cores (Pedido SAP)">
+            <Bloco titulo="Cores (Pedido SAP)" cor="cinza">
               <div className="max-h-40 overflow-y-auto scrollbar-thin text-[12.5px]">
                 {coresSap && coresSap.length > 0 ? (
                   <table className="w-full">

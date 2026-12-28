@@ -57,7 +57,7 @@ planilha do despachante Hoffen).
   foto e mapa de cores.
 - **Administração** — parâmetros, importações e logs (pessoas e permissões ficam no Napalma).
 - **Fotos de produto** — comprimidas para ≤ 300 KB antes do envio ao depósito `sysplan-fotos` do Napalma, com
-  cópia local opcional na máquina do usuário.
+  cópia local opcional na máquina do usuário. Sem foto da referência, vale a do material pai (relógio, por exemplo).
 
 ## 🔒 Segurança
 

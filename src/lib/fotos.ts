@@ -4,6 +4,7 @@ import { comprimirImagem } from '@/lib/imagem';
 /**
  * Fotos de produto: ficam no depósito privado do Napalma (sysplan-fotos), em foto/ e mini/. A tabela fotos_produto liga a
  * referência do fornecedor ao nome do arquivo; o Napalma assina os links com a permissão da pessoa.
+ * Compra sem foto da referência usa a do material pai (relógio, por exemplo), guardada na mesma tabela pelo código dele.
  */
 type Tamanho = 'foto' | 'mini';
 
@@ -84,8 +85,11 @@ export async function salvarFotoProduto(refFornecedor: string, arquivo: Blob | F
   return nome;
 }
 
-/** Link da foto de um produto; null se não houver */
-export async function buscarFotoProduto(refFornecedor: string): Promise<string | null> {
-  const { data } = await supabase.from('fotos_produto').select('url').eq('cd_ref_fornecedor', refFornecedor).maybeSingle();
-  return data?.url ? linkFoto(data.url, 'foto') : null;
+/** Foto de um produto: a da referência do fornecedor e, sem ela, a do material pai. `propria` = é a da referência */
+export async function buscarFotoProduto(refFornecedor: string | null, materialPai: string | null) {
+  const chaves = [refFornecedor, materialPai].filter((c): c is string => !!c);
+  const { data } = await supabase.from('fotos_produto').select('cd_ref_fornecedor, url').in('cd_ref_fornecedor', chaves);
+  const achada = chaves.map((c) => data?.find((f) => f.cd_ref_fornecedor === c)).find(Boolean);
+  if (!achada) return null;
+  return { link: await linkFoto(achada.url, 'foto'), propria: achada.cd_ref_fornecedor === refFornecedor };
 }

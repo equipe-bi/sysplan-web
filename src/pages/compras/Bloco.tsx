@@ -1,19 +1,32 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
+/** Cor de cada grupo de campos, a mesma do Sysplan desde o Access: a borda (mais grossa à esquerda) e o título */
+const CORES = {
+  ambar: { borda: 'border-amber-500/70', titulo: 'text-amber-700 dark:text-amber-300' },
+  ciano: { borda: 'border-cyan-500/70', titulo: 'text-cyan-700 dark:text-cyan-300' },
+  violeta: { borda: 'border-violet-500/70', titulo: 'text-violet-700 dark:text-violet-300' },
+  verde: { borda: 'border-emerald-500/70', titulo: 'text-emerald-700 dark:text-emerald-300' },
+  rosa: { borda: 'border-pink-500/70', titulo: 'text-pink-700 dark:text-pink-300' },
+  marrom: { borda: 'border-orange-700/70', titulo: 'text-orange-800 dark:text-orange-300' },
+  cinza: { borda: 'border-slate-400/70', titulo: 'text-slate-600 dark:text-slate-300' },
+} as const;
+
 /** Grupo de campos do formulário: título pequeno e campos compactos com o rótulo à esquerda */
 export function Bloco({
   titulo,
+  cor,
   children,
   className,
 }: {
   titulo: string;
+  cor: keyof typeof CORES;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <fieldset className={cn('min-w-0 rounded-xl border p-3', className)}>
-      <legend className="rotulo px-1">{titulo}</legend>
+    <fieldset className={cn('min-w-0 rounded-lg border border-l-4 p-3', CORES[cor].borda, className)}>
+      <legend className={cn('rotulo px-1', CORES[cor].titulo)}>{titulo}</legend>
       <div className="space-y-1.5">{children}</div>
     </fieldset>
   );
