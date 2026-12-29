@@ -47,6 +47,13 @@ export function anoMes(offsetDias = 0): number {
   return d.getFullYear() * 100 + (d.getMonth() + 1);
 }
 
+/** 202612 -> 'dez/2026' */
+export function formatMes(anoMes: number | string): string {
+  const s = String(anoMes);
+  const nomes = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  return `${nomes[Number(s.slice(4)) - 1] ?? s}/${s.slice(0, 4)}`;
+}
+
 export function hojeISO(): string {
   return new Date().toISOString().slice(0, 10);
 }

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Columns3,
   FileSpreadsheet,
@@ -19,17 +19,17 @@ import { DataTable, type Coluna } from '@/components/DataTable';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { FiltroLista, FiltroTexto } from '@/components/ui/filtro';
-import { confirmar } from '@/components/ui/confirm';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/misc';
 import { exportarExcel, exportarPdf, type ColunaExport } from '@/lib/exportar';
-import { anoMes, formatDateTime, formatNumber, formatPercent, hojeISO } from '@/lib/utils';
+import { anoMes, cn, formatDateTime, formatNumber, formatPercent, hojeISO } from '@/lib/utils';
 import type { CompraLista, ConfigColuna } from '@/types';
 import { campoParaColuna, renderizador } from './colunas';
 import { CadastroMassa } from './CadastroMassa';
 import { EdicaoCompra } from './EdicaoCompra';
 import { EdicaoMassaCampo } from './EdicaoMassaCampo';
 import { Miniatura } from './FotoProduto';
+import { useExcluirCompras } from './useExcluirCompras';
 
 interface FiltroAvancado {
   campo: string;
@@ -290,45 +290,39 @@ export default function ListaCompras() {
     return [colFoto, ...filteredBase, colUltAlteracao, colUltMudanca];
   }, [configCols, configColsAll, mapaFotos, visibleCols]);
 
+  // o que sobra na tabela depois da pesquisa e dos funis das colunas: totais, exclusão, Excel e PDF valem para essas linhas
+  const [naTela, setNaTela] = useState<CompraLista[]>([]);
   const resumo = useMemo(() => {
-    const qtde = filtrados.reduce((s, r) => s + (r.nr_quantidade ?? 0), 0);
-    const fobPond = filtrados.reduce((s, r) => s + (r.nr_quantidade ?? 0) * (r.fob_calc ?? r.nr_fob_negociado ?? 0), 0);
-    const pvPond = filtrados.reduce((s, r) => s + (r.nr_quantidade ?? 0) * (r.nr_preco_varejo ?? 0), 0);
-    const margemPond = filtrados.reduce((s, r) => s + (r.nr_quantidade ?? 0) * (r.margem_calc ?? 0), 0);
+    const soma = (linhas: CompraLista[], valor: (r: CompraLista) => number) => linhas.reduce((s, r) => s + (r.nr_quantidade ?? 0) * valor(r), 0);
+    const qtde = soma(naTela, () => 1);
+    // sem parâmetro de custo do mês a compra não tem margem: fica fora da média, e sem nenhuma aparece —
+    const comMargem = naTela.filter((r) => r.margem_calc != null);
+    const qtdeMargem = soma(comMargem, () => 1);
     return {
-      linhas: filtrados.length,
       qtde,
-      fobMedio: qtde ? fobPond / qtde : 0,
-      pvMedio: qtde ? pvPond / qtde : 0,
-      margem: qtde ? margemPond / qtde : 0,
+      fobMedio: qtde ? soma(naTela, (r) => r.fob_calc ?? r.nr_fob_negociado ?? 0) / qtde : 0,
+      pvMedio: qtde ? soma(naTela, (r) => r.nr_preco_varejo ?? 0) / qtde : 0,
+      margem: qtdeMargem ? soma(comMargem, (r) => r.margem_calc ?? 0) / qtdeMargem : null,
     };
-  }, [filtrados]);
+  }, [naTela]);
 
-  const excluir = useMutation({
-    mutationFn: async (cd: number) => {
-      const { error } = await supabase
-        .from('controle_compras')
-        .update({ dc_status: 'EXCLUIDO' })
-        .eq('cd_compra', cd);
-      if (error) throw error;
-      registraLog('EdicaoCompra - Excluir', cd);
-    },
-    onSuccess: () => {
-      toast.success('Registro excluído.');
-      qc.invalidateQueries({ queryKey: ['compras_lista'] });
-    },
-    onError: (e) => toast.error(String(e)),
-  });
+  // linha marcada que a pesquisa ou o filtro escondeu não entra na exclusão
+  const marcadas = useMemo(() => naTela.filter((c) => selecionadas.has(c.cd_compra)), [naTela, selecionadas]);
+  const { excluir, excluindo } = useExcluirCompras(marcadas, editavel, () => setSelecionadas(new Set()));
 
   const colunasExport: ColunaExport[] = colunas.map((c) => ({ key: c.key, titulo: c.titulo }));
-  const dadosExport = filtrados.map((r: any) => {
+  const dadosExport = () => naTela.map((r: any) => {
     const o: Record<string, any> = {};
     for (const c of colunas) o[c.key] = r[c.key];
     return o;
   });
 
   const abrirEdicao = async (row: CompraLista) => {
-    if (!editavel) return;
+    // quem só vê abre com os campos travados, sem marcar a compra como em uso
+    if (!editavel) {
+      setCdEdicao(row.cd_compra);
+      return;
+    }
     const { data, error } = await supabase.rpc('fn_bloquear_compra', {
       p_cd_compra: row.cd_compra,
       p_bloquear: true,
@@ -370,14 +364,23 @@ export default function ListaCompras() {
             <Acao variant="default" icone={Plus} rotulo="Novo Registro" onClick={() => setCdEdicao(0)} />
             <Acao icone={Columns3} rotulo="Colunas" onClick={() => setColsModalOpen(true)} />
             <Acao icone={Layers} rotulo="Cadastro em Massa" onClick={() => setCadastroMassa(true)} />
+            <Acao
+              icone={Trash2}
+              rotulo={marcadas.length > 1 ? `Excluir (${marcadas.length})` : 'Excluir'}
+              title={marcadas.length ? 'Excluir a linha marcada (Delete)' : 'Clique em uma linha para marcar e aperte Delete'}
+              className={cn(marcadas.length > 0 && 'text-neg')}
+              disabled={!marcadas.length}
+              loading={excluindo}
+              onClick={() => excluir(marcadas)}
+            />
           </>
         )}
         <Acao icone={Filter} rotulo="Mais filtros" onClick={() => setDialogFiltros(true)}>
           {filtrosAvancados.length > 0 && <Badge>{filtrosAvancados.length}</Badge>}
         </Acao>
         <Acao icone={RefreshCw} rotulo="Atualizar" soIcone onClick={() => refetch()} />
-        <Acao icone={FileSpreadsheet} rotulo="Excel" onClick={() => { exportarExcel(colunasExport, dadosExport, 'SysPlan_ListaCompras'); registraLog('ListaCompras - Exportacao Excel'); }} />
-        <Acao icone={FileText} rotulo="PDF" onClick={() => { exportarPdf(colunasExport, dadosExport, 'SysPlan_ListaCompras', 'SysPlan - Lista de Compras'); registraLog('ListaCompras - Exportacao PDF'); }} />
+        <Acao icone={FileSpreadsheet} rotulo="Excel" onClick={() => { exportarExcel(colunasExport, dadosExport(), 'SysPlan_ListaCompras'); registraLog('ListaCompras - Exportacao Excel'); }} />
+        <Acao icone={FileText} rotulo="PDF" onClick={() => { exportarPdf(colunasExport, dadosExport(), 'SysPlan_ListaCompras', 'SysPlan - Lista de Compras'); registraLog('ListaCompras - Exportacao PDF'); }} />
       </Cabecalho>
 
       <DataTable
@@ -422,12 +425,11 @@ export default function ListaCompras() {
                     variant="ghost"
                     size="icon"
                     className="h-7 w-7 hover:text-neg"
-                    title="Excluir (lógico)"
-                    onClick={async (e) => {
+                    title="Excluir"
+                    aria-label={`Excluir a compra ${row.cd_compra}`}
+                    onClick={(e) => {
                       e.stopPropagation();
-                      if (await confirmar({ titulo: 'Excluir registro', mensagem: `O registro ${row.cd_compra} será marcado como EXCLUIDO. Continuar?`, variante: 'destructive', textoConfirmar: 'Excluir' })) {
-                        excluir.mutate(row.cd_compra);
-                      }
+                      excluir([row]);
                     }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -437,6 +439,7 @@ export default function ListaCompras() {
             : []),
         ]}
         dados={filtrados}
+        aoFiltrar={setNaTela}
         carregando={isLoading}
         rowKey={(r) => r.cd_compra}
         selecionadas={selecionadas}
@@ -473,7 +476,7 @@ export default function ListaCompras() {
         rodape={
           <span className="mt-0.5 block sm:ml-3 sm:mt-0 sm:inline">
             Qtde: <b>{formatNumber(resumo.qtde, 0)}</b> · FOB médio: <b>{formatNumber(resumo.fobMedio)}</b> · PV médio:{' '}
-            <b>{formatNumber(resumo.pvMedio)}</b> · Margem: <b>{formatPercent(resumo.margem)}</b>
+            <b>{formatNumber(resumo.pvMedio)}</b> · Margem: <b>{resumo.margem == null ? '—' : formatPercent(resumo.margem)}</b>
           </span>
         }
       />
@@ -652,6 +655,7 @@ export default function ListaCompras() {
       {cdEdicao !== null && (
         <EdicaoCompra
           cdCompra={cdEdicao}
+          somenteLeitura={!editavel}
           onFechar={(salvou) => {
             setCdEdicao(null);
             if (salvou) qc.invalidateQueries({ queryKey: ['compras_lista'] });

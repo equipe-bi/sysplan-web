@@ -23,6 +23,7 @@ import { formatDate, formatNumber, anoMes, cn } from '@/lib/utils';
  *    fora do padrão — não pode ser lançado.
  *  - "A lançar": preenchido corretamente, modal marcado para lançar e ainda não lançado.
  *  - "Modal não lançável": válido mas o modal não está marcado no parâmetro.
+ * Só vão as linhas "A lançar" que a pessoa marcar.
  * Os modais a lançar são configuráveis em Administração → Parâmetros (Modais a Lançar).
  */
 
@@ -46,6 +47,7 @@ export default function LancarAcompanhamento() {
   const [anoMesBusca, setAnoMesBusca] = useState(String(anoMes(0)));
   const [buscado, setBuscado] = useState(false);
   const [kpiSel, setKpiSel] = useState<StatusPreench | ''>('');
+  const [marcadas, setMarcadas] = useState<Set<number | string>>(new Set());
 
   // Parâmetro de modais a lançar (se a tabela ainda não existir, cai no fallback)
   const { data: modais } = useQuery({
@@ -136,10 +138,23 @@ export default function LancarAcompanhamento() {
   );
   const aLancar = useMemo(() => (preview ?? []).filter((r) => r.status_preenchimento === 'A lançar'), [preview]);
 
+  const escolhidas = useMemo(() => aLancar.filter((r) => marcadas.has(r.cd_compra)), [aLancar, marcadas]);
+
   const lancar = useMutation({
     mutationFn: async () => {
-      if (aLancar.length === 0) throw new Error('Não há registros "A lançar" neste mês.');
-      const registros = aLancar.map((c) => ({
+      // a lista pode estar aberta há um tempo: o que outra pessoa lançou nesse meio-tempo não vai de novo
+      const jaLancadas = new Set<string>();
+      for (let i = 0; i < escolhidas.length; i += 300) {
+        const { data, error } = await supabase
+          .from('acompanhamento_importacoes')
+          .select('chave')
+          .in('chave', escolhidas.slice(i, i + 300).map((c) => `${c.cd_pedido_sap}${c.cd_material_pai}`));
+        if (error) throw error;
+        for (const r of data ?? []) jaLancadas.add(r.chave);
+      }
+      const aEnviar = escolhidas.filter((c) => !jaLancadas.has(`${c.cd_pedido_sap}${c.cd_material_pai}`));
+      if (aEnviar.length === 0) throw new Error('O que está marcado já foi lançado.');
+      const registros = aEnviar.map((c) => ({
         cd_compra: c.cd_compra,
         dc_grupo: c.dc_grupo === 'MATERIAIS CONSUMIVEIS' ? c.dc_grupo : c.dc_grupo,
         dc_canal: c.dc_canal,
@@ -163,9 +178,13 @@ export default function LancarAcompanhamento() {
     onSuccess: (qtd) => {
       toast.success(`${qtd} registro(s) lançado(s) no Follow-up Agente de Carga!`);
       qc.invalidateQueries({ queryKey: ['acompanhamento_importacoes'] });
-      refetch();
     },
     onError: (e: any) => toast.error(e.message ?? String(e)),
+    // também quando dá erro: parte pode ter ido, e a lista precisa mostrar o que falta
+    onSettled: () => {
+      setMarcadas(new Set());
+      refetch();
+    },
   });
 
   const colunas: Coluna<any>[] = [
@@ -224,6 +243,7 @@ export default function LancarAcompanhamento() {
           e.preventDefault();
           if (!isValido) { toast.error('Informe o AnoMês no formato YYYYMM.'); return; }
           setBuscado(true);
+          setMarcadas(new Set());
           refetch();
         }}
       >
@@ -245,11 +265,21 @@ export default function LancarAcompanhamento() {
                 className="col-span-2 self-center sm:ml-auto"
                 size="lg"
                 loading={lancar.isPending}
+                disabled={escolhidas.length === 0}
                 onClick={async () => {
-                  if (await confirmar({ titulo: 'Lançar no Acompanhamento', mensagem: `Lançar ${aLancar.length} registro(s) "A lançar" do AnoMês ${anoMesBusca}?`, textoConfirmar: 'Lançar' })) lancar.mutate();
+                  const cds = escolhidas.slice(0, 10).map((c) => c.cd_compra).join(', ');
+                  const resto = escolhidas.length - 10;
+                  if (
+                    await confirmar({
+                      titulo: 'Lançar no Follow-up Agente de Carga',
+                      mensagem: `Lançar ${escolhidas.length} de ${aLancar.length} registro(s) "A lançar" do AnoMês ${anoMesBusca}? CD ${cds}${resto > 0 ? ` e mais ${resto}` : ''}.`,
+                      textoConfirmar: 'Lançar',
+                    })
+                  )
+                    lancar.mutate();
                 }}
               >
-                <Ship /> Lançar {aLancar.length} registro(s)
+                <Ship /> {escolhidas.length ? `Lançar ${escolhidas.length} de ${aLancar.length}` : 'Marque o que lançar'}
               </Button>
             )}
           </div>
@@ -261,6 +291,7 @@ export default function LancarAcompanhamento() {
             rowKey={(r) => r.cd_compra}
             autofiltro
             paginacao={200}
+            marcacao={editavel ? { marcadas, aoMudar: setMarcadas, podeMarcar: (r) => r.status_preenchimento === 'A lançar' } : undefined}
           />
         </>
       )}

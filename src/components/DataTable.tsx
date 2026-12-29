@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Filter, Search } from 'lucide-react';
 import { useCelular } from '@/lib/celular';
 import { cn } from '@/lib/utils';
@@ -39,6 +39,16 @@ interface DataTableProps<T> {
   aoLimparFiltros?: () => void;
   /** Entre os filtros e a tabela (ex.: edição em massa das linhas marcadas) */
   faixa?: ReactNode;
+  /** Avisa as linhas que sobram depois da pesquisa, dos funis e da ordem, para totais e exportação baterem com a tela */
+  aoFiltrar?: (linhas: T[]) => void;
+  /** Caixa de marcar em cada linha e no cabeçalho, que marca só o que a pesquisa e os filtros deixaram na lista */
+  marcacao?: Marcacao<T>;
+}
+
+export interface Marcacao<T> {
+  marcadas: Set<number | string>;
+  aoMudar: (marcadas: Set<number | string>) => void;
+  podeMarcar: (row: T) => boolean;
 }
 
 const texto = (v: unknown): string => (v == null ? '' : String(v));
@@ -77,6 +87,8 @@ export function DataTable<T extends Record<string, any>>({
   filtrosAtivos,
   aoLimparFiltros,
   faixa,
+  marcacao,
+  aoFiltrar,
 }: DataTableProps<T>) {
   const [filtro, setFiltro] = useState('');
   const [pagina, setPagina] = useState(0);
@@ -120,6 +132,15 @@ export function DataTable<T extends Record<string, any>>({
     return resultado;
   }, [dados, filtro, ordem, colunas, colFiltros]);
 
+  // só avisa quando as linhas mudam de fato: as colunas são refeitas a cada desenho da página
+  const avisadas = useRef<T[] | null>(null);
+  useEffect(() => {
+    const antes = avisadas.current;
+    if (!aoFiltrar || (antes && antes.length === filtrados.length && antes.every((l, i) => l === filtrados[i]))) return;
+    avisadas.current = filtrados;
+    aoFiltrar(filtrados);
+  }, [filtrados, aoFiltrar]);
+
   // quantidade e valor à direita; código, ano-mês e texto à esquerda
   const numericas = useMemo(() => {
     const amostra = dados.slice(0, 50);
@@ -134,6 +155,40 @@ export function DataTable<T extends Record<string, any>>({
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
   const paginaAtual = Math.min(pagina, totalPaginas - 1);
   const visiveis = filtrados.slice(paginaAtual * porPagina, (paginaAtual + 1) * porPagina);
+
+  const marcaveis = marcacao ? filtrados.filter(marcacao.podeMarcar).map(rowKey) : [];
+  const qtdMarcadas = marcaveis.filter((k) => marcacao!.marcadas.has(k)).length;
+  const marcar = (chaves: (number | string)[], sim: boolean) => {
+    const novas = new Set(marcacao!.marcadas);
+    chaves.forEach((k) => (sim ? novas.add(k) : novas.delete(k)));
+    marcacao!.aoMudar(novas);
+  };
+  const caixaTodas = (
+    <input
+      type="checkbox"
+      aria-label="Marcar todas da lista"
+      className="h-4 w-4 align-middle"
+      ref={(el) => {
+        if (el) el.indeterminate = qtdMarcadas > 0 && qtdMarcadas < marcaveis.length;
+      }}
+      checked={marcaveis.length > 0 && qtdMarcadas === marcaveis.length}
+      disabled={marcaveis.length === 0}
+      onChange={() => marcar(marcaveis, qtdMarcadas < marcaveis.length)}
+    />
+  );
+  /** Caixa da linha; sem ela quando a linha não pode ser marcada */
+  const caixaDe = (row: T) =>
+    marcacao?.podeMarcar(row) && (
+      <input
+        type="checkbox"
+        aria-label={`Marcar ${rowKey(row)}`}
+        className="h-4 w-4 align-middle"
+        checked={marcacao.marcadas.has(rowKey(row))}
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => marcar([rowKey(row)], e.target.checked)}
+      />
+    );
+  const alternaMarca = (row: T) => marcacao!.podeMarcar(row) && marcar([rowKey(row)], !marcacao!.marcadas.has(rowKey(row)));
 
   const alternaOrdem = (key: string) => {
     setOrdem((o) => (o?.key === key ? (o.dir === 'asc' ? { key, dir: 'desc' } : null) : { key, dir: 'asc' }));
@@ -170,6 +225,13 @@ export function DataTable<T extends Record<string, any>>({
       <div ref={caixa} className="overflow-hidden rounded-2xl border bg-card shadow-card">
         {celular ? (
           <ul className="divide-y">
+            {!carregando && marcaveis.length > 0 && (
+              <li>
+                <label className="flex items-center gap-3 px-4 py-3 text-[13px] font-medium">
+                  {caixaTodas} Marcar todas ({marcaveis.length.toLocaleString('pt-BR')})
+                </label>
+              </li>
+            )}
             {carregando
               ? Array.from({ length: 5 }).map((_, i) => (
                   <li key={i} className="space-y-2 p-4">
@@ -182,7 +244,16 @@ export function DataTable<T extends Record<string, any>>({
                     key={rowKey(row)}
                     row={row}
                     colunas={colunas}
-                    aoAbrir={onRowDoubleClick || onRowClick ? (e) => (onRowDoubleClick ? onRowDoubleClick(row) : onRowClick?.(row, e, visiveis)) : undefined}
+                    caixa={caixaDe(row)}
+                    aoAbrir={
+                      marcacao
+                        ? marcacao.podeMarcar(row)
+                          ? () => alternaMarca(row)
+                          : undefined
+                        : onRowDoubleClick || onRowClick
+                          ? (e) => (onRowDoubleClick ? onRowDoubleClick(row) : onRowClick?.(row, e, visiveis))
+                          : undefined
+                    }
                   />
                 ))}
           </ul>
@@ -191,6 +262,7 @@ export function DataTable<T extends Record<string, any>>({
             <table className="w-full caption-bottom text-[13px]">
               <thead className="sticky top-0 z-20 bg-card shadow-[inset_0_-1px_0_rgb(var(--border))]">
                 <tr>
+                  {marcacao && <th className="h-10 w-10 px-3 pl-4 text-left align-middle">{caixaTodas}</th>}
                   {colunas.map((c) => {
                     const filtroAtivo = (colFiltros[c.key]?.size ?? 0) > 0;
                     const ordenavel = c.ordenavel !== false;
@@ -239,6 +311,7 @@ export function DataTable<T extends Record<string, any>>({
                 {carregando
                   ? Array.from({ length: 8 }).map((_, i) => (
                       <tr key={i} className="border-b last:border-0">
+                        {marcacao && <td />}
                         {colunas.map((c) => (
                           <td key={c.key} className="px-3 py-2.5 first:pl-4 last:pr-4">
                             <Skeleton className="h-4 w-full" />
@@ -248,18 +321,19 @@ export function DataTable<T extends Record<string, any>>({
                     ))
                   : visiveis.map((row) => {
                       const k = rowKey(row);
-                      const marcada = selecionadas?.has(k as number);
+                      const marcada = selecionadas?.has(k as number) || marcacao?.marcadas.has(k);
                       return (
                         <tr
                           key={k}
                           className={cn(
                             'select-none border-b transition-colors last:border-0',
                             marcada ? 'bg-info-soft' : 'hover:bg-muted',
-                            (onRowClick || onRowDoubleClick) && 'cursor-pointer',
+                            (onRowClick || onRowDoubleClick || marcacao?.podeMarcar(row)) && 'cursor-pointer',
                           )}
-                          onClick={(e) => onRowClick?.(row, e, visiveis)}
+                          onClick={(e) => (marcacao ? alternaMarca(row) : onRowClick?.(row, e, visiveis))}
                           onDoubleClick={() => onRowDoubleClick?.(row)}
                         >
+                          {marcacao && <td className="px-3 py-2 pl-4">{caixaDe(row)}</td>}
                           {colunas.map((c) => (
                             <td
                               key={c.key}
@@ -325,7 +399,7 @@ export function DataTable<T extends Record<string, any>>({
 }
 
 /** Linha no celular: as duas primeiras colunas no alto, seis em duas colunas e o resto em "Ver tudo". Toque abre a edição. */
-function LinhaCelular<T extends Record<string, any>>({ row, colunas, aoAbrir }: { row: T; colunas: Coluna<T>[]; aoAbrir?: (e: React.MouseEvent) => void }) {
+function LinhaCelular<T extends Record<string, any>>({ row, colunas, caixa, aoAbrir }: { row: T; colunas: Coluna<T>[]; caixa?: ReactNode; aoAbrir?: (e: React.MouseEvent) => void }) {
   const [tudo, setTudo] = useState(false);
   const foto = colunas.find((c) => c.key === '__foto');
   const acoes = colunas.find((c) => c.key === '__acoes');
@@ -338,6 +412,7 @@ function LinhaCelular<T extends Record<string, any>>({ row, colunas, aoAbrir }: 
     <li className={cn('p-4', aoAbrir && 'cursor-pointer active:bg-muted')} onClick={aoAbrir}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
+          {caixa}
           {foto?.render?.(row)}
           <p className="truncate text-[14px] font-semibold tabular">{titulo && valor(titulo)}</p>
         </div>

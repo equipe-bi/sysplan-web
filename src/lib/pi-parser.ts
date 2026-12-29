@@ -50,6 +50,11 @@ export interface DadosPI {
   cores: CorPI[];
 }
 
+/** Rótulos do modelo da PI. Com o campo em branco, o vizinho é o rótulo da coluna seguinte, não o valor. */
+const ROTULOS =
+  /^(summary|qty.*|total|average fob|sysplan num.*|po number|cb ref.*|pics|color approve|(lens|frame|temple|tips) (color|description).*|(frame|lens|temple|bridge|rim|tips|hinge) material.*|unit price.*|price total|supplier( name)?|payment( term)?|terms|order to|(invoice|pi) number|(invoice|delivery) date|product photo|last model|reorder|griffe|category|atribute.*|size code|spring hing|nose pad|clip ?on type)$/i;
+const ehRotulo = (v: unknown) => typeof v === 'string' && ROTULOS.test(v.trim().replace(/[\s:$]+$/, ''));
+
 interface Celula {
   r: number;
   c: number;
@@ -68,6 +73,22 @@ function montarMatriz(ws: XLSX.WorkSheet): Celula[] {
     }
   }
   return celulas;
+}
+
+/** Data da célula em AAAA-MM-DD */
+export function dataPI(v: any): string | null {
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (typeof v === 'number') {
+    const d = XLSX.SSF.parse_date_code(v);
+    if (d) return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+  }
+  if (typeof v === 'string') {
+    const br = v.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (br) return `${br[3]}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}`;
+    const iso = v.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) return v.slice(0, 10);
+  }
+  return null;
 }
 
 export function parsePI(buffer: ArrayBuffer): DadosPI {
@@ -94,6 +115,7 @@ export function parsePI(buffer: ArrayBuffer): DadosPI {
     // procura o primeiro valor à direita (até 3 colunas — células mescladas)
     for (let dc = 1; dc <= 3; dc++) {
       const v = valorEm(cel.r, cel.c + dc);
+      if (ehRotulo(v)) return null;
       if (v != null && v !== '') return v;
     }
     return null;
@@ -101,21 +123,6 @@ export function parsePI(buffer: ArrayBuffer): DadosPI {
 
   const str = (v: any) => (v == null ? '' : String(v).trim());
   const numero = (v: any) => Number(v) || 0;
-  const data = (v: any): string | null => {
-    if (v instanceof Date) return v.toISOString().slice(0, 10);
-    if (typeof v === 'number') {
-      const d = XLSX.SSF.parse_date_code(v);
-      if (d) return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
-    }
-    if (typeof v === 'string') {
-      const br = v.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-      if (br) return `${br[3]}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}`;
-      const iso = v.match(/(\d{4})-(\d{2})-(\d{2})/);
-      if (iso) return v.slice(0, 10);
-    }
-    return null;
-  };
-
   let hinge = str(aoLado('HINGE MATERIAL'));
   if (!hinge) hinge = str(aoLado('SPRING HING'));
   let clipon = str(aoLado('CLIP ON TYPE'));
@@ -152,7 +159,7 @@ export function parsePI(buffer: ArrayBuffer): DadosPI {
   return {
     cdSysplan: numero(aoLado('Sysplan number')),
     cdPI: str(aoLado('PI number')),
-    deliveryDate: data(aoLado('Delivery Date')),
+    deliveryDate: dataPI(aoLado('Delivery Date')),
     refFornecedor: str(aoLado('Ref. Supplier')),
     fornecedor: str(aoLado('Supplier Name')),
     reorder: str(aoLado('REORDER')),
@@ -168,7 +175,7 @@ export function parsePI(buffer: ArrayBuffer): DadosPI {
     atributo3: str(aoLado('ATRIBUTE 3')),
     flap: str(aoLado('FLAP')),
     hinge,
-    size: str(aoLado('SIZE CODE')),
+    size: /\d/.test(str(aoLado('SIZE CODE'))) ? str(aoLado('SIZE CODE')) : '',
     temple1: str(aoLado('TEMPLE MATERIAL 1')),
     temple2: str(aoLado('TEMPLE MATERIAL 2')),
     bridge: str(aoLado('BRIDGE MATERIAL')),

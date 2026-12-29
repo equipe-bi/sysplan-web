@@ -10,7 +10,7 @@ import { formatDateTime } from '@/lib/utils';
 import type { LogTransacao } from '@/types';
 
 const TIPOS = [
-  'Entrada', 'Saida', 'EdicaoCompra - Criacao', 'EdicaoCompra - Alteracao', 'EdicaoCompra - Excluir',
+  'Entrada', 'Saida', 'EdicaoCompra - Criacao', 'EdicaoCompra - Alteracao', 'EdicaoCompra - Excluir', 'EdicaoCompra - Desfazer Exclusao',
   'EdicaoCompra - Consulta', 'EdicaoCompra - IMPORT PI', 'FollowFornecedor - Importacao',
   'FollowFornecedor - Exportacao', 'FollowFornecedor - Avaliacao',
   'ListaCompras - Alteracao Massa - Importacao', 'ListaCompras - Alteracao Massa - Exportacao',

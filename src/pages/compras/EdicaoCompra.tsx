@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/button';
 import { confirmar } from '@/components/ui/confirm';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { formatDate, formatNumber, hojeISO } from '@/lib/utils';
+import { Badge } from '@/components/ui/misc';
+import { cn, formatDate, formatNumber, hojeISO } from '@/lib/utils';
 import { GRUPOS_RELOGIO, type Compra } from '@/types';
 import { Bloco, CampoLinha, CTRL } from './Bloco';
 import { FotoInline } from './FotoProduto';
@@ -28,9 +29,12 @@ const VAZIA: Partial<Compra> = {
 
 export function EdicaoCompra({
   cdCompra,
+  somenteLeitura = false,
   onFechar,
 }: {
   cdCompra: number;
+  /** quem só vê a Lista de Compras: abre com tudo travado, sem Salvar e sem bloquear a compra para os outros */
+  somenteLeitura?: boolean;
   onFechar: (salvou: boolean) => void;
 }) {
   const { registraLog } = useAuth();
@@ -76,7 +80,7 @@ export function EdicaoCompra({
   // Libera o lock ao fechar
   useEffect(() => {
     return () => {
-      if (!novo) {
+      if (!novo && !somenteLeitura) {
         supabase.rpc('fn_bloquear_compra', { p_cd_compra: cdCompra, p_bloquear: false }).then(() => {});
       }
     };
@@ -141,6 +145,7 @@ export function EdicaoCompra({
 
   // Grupo de planejamento automático
   useEffect(() => {
+    if (somenteLeitura) return;
     if (!form.dc_grupo || !form.dc_subgrupo || !form.dc_sexo || !form.dc_formato) return;
     supabase
       .from('prm_grupo_planejamento')
@@ -167,6 +172,7 @@ export function EdicaoCompra({
   const infos = labelsInfo(form.dc_grupo ?? '');
 
   const salvar = async () => {
+    if (somenteLeitura) return;
     const erros = validaCompra({ ...form, nr_lead_time: leadTime });
     if (erros.length > 0) {
       toast.error(erros[0]);
@@ -296,6 +302,7 @@ export function EdicaoCompra({
           <DialogTitle className="flex items-center gap-3">
             {novo ? 'Nova Compra' : `Compra ${cdCompra}`}
             {(novo || !!form.cd_compra) && <StatusCompra status={form.dc_status} />}
+            {somenteLeitura && <Badge variant="outline">Só visualização</Badge>}
           </DialogTitle>
         </DialogHeader>
 
@@ -307,11 +314,11 @@ export function EdicaoCompra({
           fup={fupGeral}
           carregando={!novo && !form.cd_compra}
           foto={
-            <FotoInline refFornecedor={form.cd_material_fornecedor ?? null} materialPai={form.cd_material_pai ?? null} altura={196} preencher permitirUpload deferir onPendenteChange={setFotoPendente} />
+            <FotoInline refFornecedor={form.cd_material_fornecedor ?? null} materialPai={form.cd_material_pai ?? null} altura={196} preencher permitirUpload={!somenteLeitura} deferir onPendenteChange={setFotoPendente} />
           }
         />
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <fieldset disabled={somenteLeitura} className={cn('grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4', somenteLeitura && 'so-leitura')}>
           <div className="min-w-0 space-y-2">
             <Bloco titulo="Classificação" cor="ambar">
               {Combo({ campo: 'dc_status', label: 'Status', tipo: 'STATUS' })}
@@ -496,38 +503,40 @@ export function EdicaoCompra({
               )}
             </Bloco>
           </div>
-        </div>
+        </fieldset>
 
         {/* Rodapé: Essential + Aprovação Cor + Salvar */}
         <div className="flex flex-wrap items-end gap-3 border-t bg-card pt-3 sm:sticky sm:-bottom-6 sm:z-10 sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">
-          <div className="flex min-w-0 basis-full items-end gap-1 sm:min-w-72 sm:flex-1 sm:basis-auto">
-            <div className="flex-1">
-              <Label>Essential</Label>
-              <Select
-                className={CTRL}
-                value={String(form.cd_essential ?? '')}
-                onChange={(e) => set('cd_essential', Number(e.target.value) || 0)}
-                disabled={form.dc_linha !== 'ESSENTIAL'}
-                placeholder=""
-              >
-                {(essentials ?? []).map((es: any) => (
-                  <option key={es.cd_essential} value={es.cd_essential}>
-                    {es.cd_essential} - {es.dc_essential}
-                  </option>
-                ))}
-              </Select>
+          <fieldset disabled={somenteLeitura} className={cn('contents', somenteLeitura && 'so-leitura')}>
+            <div className="flex min-w-0 basis-full items-end gap-1 sm:min-w-72 sm:flex-1 sm:basis-auto">
+              <div className="flex-1">
+                <Label>Essential</Label>
+                <Select
+                  className={CTRL}
+                  value={String(form.cd_essential ?? '')}
+                  onChange={(e) => set('cd_essential', Number(e.target.value) || 0)}
+                  disabled={form.dc_linha !== 'ESSENTIAL'}
+                  placeholder=""
+                >
+                  {(essentials ?? []).map((es: any) => (
+                    <option key={es.cd_essential} value={es.cd_essential}>
+                      {es.cd_essential} - {es.dc_essential}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" disabled={form.dc_linha !== 'ESSENTIAL'} onClick={buscarEssential} title="Buscar Essential por Material/Ref">
+                <Search className="h-3.5 w-3.5" />
+              </Button>
             </div>
-            <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" disabled={form.dc_linha !== 'ESSENTIAL'} onClick={buscarEssential} title="Buscar Essential por Material/Ref">
-              <Search className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-          <div className="w-40">
-            <Label>Aprovação Cor</Label>
-            <Select className={CTRL} value={form.dc_aprovacao_cor ?? ''} onChange={(e) => set('dc_aprovacao_cor', e.target.value)} placeholder="" options={['SIM', 'NAO', 'PENDENTE']} />
-          </div>
+            <div className="w-40">
+              <Label>Aprovação Cor</Label>
+              <Select className={CTRL} value={form.dc_aprovacao_cor ?? ''} onChange={(e) => set('dc_aprovacao_cor', e.target.value)} placeholder="" options={['SIM', 'NAO', 'PENDENTE']} />
+            </div>
+          </fieldset>
           <div className="ml-auto flex gap-2">
             <Button variant="outline" onClick={() => onFechar(false)}>Fechar</Button>
-            <Button onClick={salvar} loading={salvando}>Salvar</Button>
+            {!somenteLeitura && <Button onClick={salvar} loading={salvando}>Salvar</Button>}
           </div>
         </div>
       </DialogContent>

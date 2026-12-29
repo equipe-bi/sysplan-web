@@ -175,5 +175,6 @@ export function baixarBlob(blob: Blob, nomeArquivo: string) {
   a.href = URL.createObjectURL(blob);
   a.download = nomeArquivo;
   a.click();
-  URL.revokeObjectURL(a.href);
+  // soltar o endereço na hora podia cancelar o download em arquivo grande
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }

@@ -21,7 +21,10 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
   return <label className={cn('mb-1.5 block truncate text-[12.5px] font-medium leading-4 text-muted-foreground', className)} {...props} />;
 }
 
-/** Lista suspensa nativa. `className` vai no quadro (largura) e na lista (altura e letra). */
+/**
+ * Lista suspensa nativa. `className` vai no quadro (largura) e na lista (altura e letra). Valor gravado que já saiu da
+ * lista continua aparecendo, em vez de a caixa parecer vazia.
+ */
 export const Select = forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement> & { options?: string[]; placeholder?: string }>(
   ({ className, options, placeholder, children, ...props }, ref) => (
     <div className={cn('relative w-full min-w-0', className?.split(' ').filter((c) => /^(w-|flex-|min-w-|max-w-)/.test(c)).join(' '))}>
@@ -31,6 +34,7 @@ export const Select = forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<H
         {...props}
       >
         {placeholder !== undefined && <option value="">{placeholder}</option>}
+        {options && typeof props.value === 'string' && props.value && !options.includes(props.value) && <option value={props.value}>{props.value}</option>}
         {options?.map((o) => (
           <option key={o} value={o}>
             {o}

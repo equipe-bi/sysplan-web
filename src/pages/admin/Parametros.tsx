@@ -135,7 +135,6 @@ const ROTINAS = [
   { nome: 'Recalcular Grupo Planejamento nas compras', fn: 'fn_recalcular_grupo_planejamento' },
   { nome: 'Aplicar Ajuste de FOB nas compras', fn: 'fn_aplicar_ajuste_fob' },
   { nome: 'Aplicar Ajuste Pedido SAP nas compras', fn: 'fn_aplicar_ajuste_pedido_sap' },
-  { nome: 'Recarregar EXT Pedido SAP (do snapshot BW)', fn: 'fn_atualizar_pedido_sap_bw' },
 ];
 
 function CrudTabela({ def }: { def: TabelaDef }) {

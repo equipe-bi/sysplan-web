@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FileUp, Save, SearchCheck, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -8,15 +8,19 @@ import { useAuth } from '@/context/AuthContext';
 import { GRUPO_GERAL, useCombos, useEssentials, useGrupos } from '@/services/combos';
 import { parsePI, extrairFotoPI, traduzCoresPI, type DadosPI } from '@/lib/pi-parser';
 import { salvarFotoProduto } from '@/lib/fotos';
-import { validaCompra } from '@/lib/regras';
+import { aplicarPI, CAMPOS_PI, mudarCampo, mudou, NOMES_CAMPOS, voltarCampo, type CampoPI } from '@/lib/pi-compra';
+import { labelsInfo, validaCompra } from '@/lib/regras';
 import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
 import { Button } from '@/components/ui/button';
 import { confirmar } from '@/components/ui/confirm';
-import { Input, Label, Select, Textarea } from '@/components/ui/input';
+import { Input, Select, Textarea } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/misc';
-import { formatDate, formatNumber, hojeISO } from '@/lib/utils';
+import { cn, formatNumber, hojeISO } from '@/lib/utils';
 import type { Compra } from '@/types';
+import { BuscaCompraAberta } from './BuscaCompraAberta';
+import { LinhaHoje } from './LinhaHoje';
+import { PlanilhaPI } from './PlanilhaPI';
 
 interface CorLinha {
   numero: string;
@@ -39,7 +43,11 @@ export default function CadastroPI() {
   const [fotoUrl, setFotoUrl] = useState<string | null>(null);
   const [cores, setCores] = useState<CorLinha[]>([]);
   const [compra, setCompra] = useState<Partial<Compra> | null>(null);
+  /** a compra como está gravada, para comparar, e só o que veio preenchido na PI */
+  const [hoje, setHoje] = useState<Compra | null>(null);
+  const [daPI, setDaPI] = useState<Partial<Compra>>({});
   const [cdBusca, setCdBusca] = useState('');
+  const [buscaAberta, setBuscaAberta] = useState(false);
   const [piExistente, setPiExistente] = useState<number | null>(null);
   const [salvando, setSalvando] = useState(false);
 
@@ -120,11 +128,13 @@ export default function CadastroPI() {
       await buscarCompra(dados.cdSysplan, dados);
     } else {
       setCompra(null);
-      toast.info('PI sem "Sysplan number" — pesquise a compra pelo CD.');
+      setHoje(null);
+      toast.info('PI sem "Sysplan number": clique em Buscar para escolher a compra em aberto.');
     }
   };
 
-  const buscarCompra = async (cd: number, dados?: DadosPI) => {
+  /** Traz a compra para a tela, com os dados da PI por cima; falso se não achou */
+  const buscarCompra = async (cd: number, dados?: DadosPI): Promise<boolean> => {
     const { data: c, error } = await supabase
       .from('controle_compras')
       .select('*')
@@ -132,35 +142,63 @@ export default function CadastroPI() {
       .maybeSingle();
     if (error || !c) {
       toast.error('CD Sysplan inválido!');
-      return;
+      return false;
     }
     const d = dados ?? pi;
     const grupoNum = grupos?.find((g) => g.dc_grupo === c.dc_grupo)?.cd_grupo ?? GRUPO_GERAL;
-    setCompra({
-      ...(c as Compra),
-      // dados vindos da PI substituem os atuais
-      cd_pedido_fornecedor: d?.cdPI || c.cd_pedido_fornecedor,
-      cd_material_fornecedor: d?.refFornecedor || c.cd_material_fornecedor,
-      nr_quantidade: d?.qtdTotal || c.nr_quantidade,
-      nr_total_fob: d?.fobTotal || c.nr_total_fob,
-      nr_fob_negociado: d && d.qtdTotal > 0 && d.fobTotal > 0 ? d.fobTotal / d.qtdTotal : c.nr_fob_negociado,
-      dt_delivery: d?.deliveryDate ?? c.dt_delivery,
-      dt_revised_delivery: d?.deliveryDate ?? c.dt_revised_delivery,
-      dc_medidas: d?.size || c.dc_medidas,
-      dc_fornecedor: (d && dePara('FORNECEDOR', d.fornecedor, GRUPO_GERAL)) || c.dc_fornecedor,
-      dc_material1: (d && dePara('MATERIAL 1', d.frame1, grupoNum)) || c.dc_material1,
-      dc_material2:
-        (d && dePara('MATERIAL 2', grupoNum === 3 || grupoNum === 5 ? d.lens : d.temple1, grupoNum)) || c.dc_material2,
-      dc_atributo1: (d && dePara('ATRIBUTO 1', d.atributo1, grupoNum)) || c.dc_atributo1,
-      dc_atributo2: (d && dePara('ATRIBUTO 2', d.atributo2, grupoNum)) || c.dc_atributo2,
-      dc_info1: (d && dePara('INFO 1', d.hinge, grupoNum)) || c.dc_info1,
-      dc_info2: (d && dePara('INFO 2', d.nosePad, grupoNum)) || c.dc_info2,
-      dc_info4: (d && dePara('INFO 4', d.cliponType, grupoNum)) || c.dc_info4,
-    });
+    const lido: Partial<Compra> = {};
+    if (d) {
+      const por = (campo: CampoPI, valor: unknown) => {
+        if (valor) Object.assign(lido, { [campo]: valor });
+      };
+      por('cd_pedido_fornecedor', d.cdPI);
+      por('cd_material_fornecedor', d.refFornecedor);
+      por('nr_quantidade', d.qtdTotal);
+      por('nr_total_fob', d.fobTotal);
+      por('dt_delivery', d.deliveryDate);
+      if (d.deliveryDate) lido.dt_revised_delivery = d.deliveryDate;
+      por('dc_medidas', d.size);
+      por('dc_fornecedor', dePara('FORNECEDOR', d.fornecedor, GRUPO_GERAL));
+      por('dc_material1', dePara('MATERIAL 1', d.frame1, grupoNum));
+      por('dc_material2', dePara('MATERIAL 2', grupoNum === 3 || grupoNum === 5 ? d.lens : d.temple1, grupoNum));
+      por('dc_atributo1', dePara('ATRIBUTO 1', d.atributo1, grupoNum));
+      por('dc_atributo2', dePara('ATRIBUTO 2', d.atributo2, grupoNum));
+      por('dc_info1', dePara('INFO 1', d.hinge, grupoNum));
+      por('dc_info2', dePara('INFO 2', d.nosePad, grupoNum));
+      por('dc_info4', dePara('INFO 4', d.cliponType, grupoNum));
+    }
+    setHoje(c as Compra);
+    setDaPI(lido);
+    setCompra(aplicarPI(c as Compra, lido));
+    return true;
   };
 
-  const set = (campo: keyof Compra, valor: unknown) =>
-    setCompra((f) => (f ? { ...f, [campo]: valor } : f));
+  /** Com o CD digitado vai direto; sem ele, abre a lista das compras em aberto */
+  const buscar = () => (cdBusca ? buscarCompra(Number(cdBusca)) : setBuscaAberta(true));
+
+  const set = (campo: CampoPI, valor: unknown) => setCompra((f) => f && mudarCampo(f, campo, valor, hoje));
+
+  const mudancas = compra && hoje ? NOMES_CAMPOS.filter((campo) => mudou(campo, compra, hoje)) : [];
+  const nomeCampo = (campo: CampoPI) => (/^dc_info/.test(campo) ? labelsInfo(compra?.dc_grupo ?? '')[Number(campo.slice(-1)) - 1] : CAMPOS_PI[campo]);
+  /** Campo com o valor de hoje embaixo */
+  const linha = (campo: CampoPI, conteudo: ReactNode, className?: string) =>
+    compra && hoje && (
+      <LinhaHoje
+        key={campo} campo={campo} rotulo={nomeCampo(campo)} compra={compra} hoje={hoje} daPI={daPI} className={className}
+        aoManter={(c) => setCompra((f) => f && voltarCampo(f, c, hoje))}
+        aoUsar={(c) => set(c, daPI[c])}
+      >
+        {conteudo}
+      </LinhaHoje>
+    );
+  const lista = (campo: CampoPI, tipo: string, grupo?: number) =>
+    linha(campo, <Select value={(compra?.[campo] as string) ?? ''} onChange={(e) => set(campo, e.target.value)} placeholder="" options={opcoes(tipo, grupo)} />);
+  const texto = (campo: CampoPI) =>
+    linha(campo, <Input value={(compra?.[campo] as string) ?? ''} onChange={(e) => set(campo, e.target.value)} />);
+  const numero = (campo: CampoPI, passo = '0.01') =>
+    linha(campo, <Input type="number" step={passo} value={(compra?.[campo] as number) ?? 0} onChange={(e) => set(campo, Number(e.target.value))} />);
+  const data = (campo: CampoPI) =>
+    linha(campo, <Input type="date" value={(compra?.[campo] as string) ?? ''} onChange={(e) => set(campo, e.target.value || null)} />);
 
   const salvar = async () => {
     if (!compra?.cd_compra) {
@@ -180,7 +218,11 @@ export default function CadastroPI() {
       toast.error(erros[0]);
       return;
     }
-    if (!(await confirmar({ titulo: 'Salvar', mensagem: 'Deseja salvar?', textoConfirmar: 'Salvar' }))) return;
+    if (!(await confirmar({
+      titulo: `Salvar na compra ${compra.cd_compra}`,
+      mensagem: mudancas.length ? `Muda ${mudancas.length === 1 ? '1 campo' : `${mudancas.length} campos`}: ${mudancas.map(nomeCampo).join(', ')}.` : 'Nenhum campo da compra muda.',
+      textoConfirmar: 'Salvar',
+    }))) return;
     setSalvando(true);
     try {
       const payload: Record<string, any> = { ...compra };
@@ -206,7 +248,10 @@ export default function CadastroPI() {
         });
       }
       if (foto && compra.cd_material_fornecedor) {
-        pathFoto = await salvarFotoProduto(compra.cd_material_fornecedor, foto);
+        pathFoto = await salvarFotoProduto(compra.cd_material_fornecedor, foto).catch((e: Error) => {
+          toast.warning(`Compra salva, mas a foto não foi guardada: ${e.message}`);
+          return null;
+        });
       }
 
       // Histórico em pasta_pi + cores
@@ -226,7 +271,8 @@ export default function CadastroPI() {
         storage_path_foto: pathFoto,
         importado_por: usuario?.id,
       };
-      await supabase.from('pasta_pi').upsert(registroPI, { onConflict: 'dc_nome_arquivo' });
+      const { error: erroPI } = await supabase.from('pasta_pi').upsert(registroPI, { onConflict: 'dc_nome_arquivo' });
+      if (erroPI) toast.warning(`Compra salva, mas o histórico da PI não foi gravado: ${erroPI.message}`);
       if (cores.length > 0) {
         const linhasCores = cores.flatMap((c) => [
           {
@@ -240,7 +286,8 @@ export default function CadastroPI() {
             dc_cor_haste: c.ing.haste, dc_acabamento_haste: c.ing.acabHaste, nr_qtde: c.qtde, nr_fob: c.fob,
           },
         ]);
-        await supabase.from('pi_cores').insert(linhasCores);
+        const { error: erroCores } = await supabase.from('pi_cores').insert(linhasCores);
+        if (erroCores) toast.warning(`Compra salva, mas as cores da PI não foram gravadas: ${erroCores.message}`);
       }
       registraLog('EdicaoCompra - IMPORT PI', compra.cd_compra, '', arquivo?.name ?? '');
       toast.success('Alterações salvas com sucesso!');
@@ -259,6 +306,8 @@ export default function CadastroPI() {
     setFotoUrl(null);
     setCores([]);
     setCompra(null);
+    setHoje(null);
+    setDaPI({});
     setCdBusca('');
     setPiExistente(null);
   };
@@ -295,7 +344,7 @@ export default function CadastroPI() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+      <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-4 lg:items-start', arquivo ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]' : 'lg:grid-cols-[minmax(0,1fr)_300px]')}>
         <Card>
           <CardHeader>
             <CardTitle className="flex flex-wrap items-center gap-3">
@@ -306,10 +355,15 @@ export default function CadastroPI() {
                   placeholder="CD Sysplan"
                   value={compra?.cd_compra ?? cdBusca}
                   onChange={(e) => setCdBusca(e.target.value.replace(/\D/g, ''))}
+                  onKeyDown={(e) => e.key === 'Enter' && buscar()}
                   disabled={!!compra}
                 />
-                {!compra && (
-                  <Button size="sm" variant="outline" onClick={() => cdBusca && buscarCompra(Number(cdBusca))}>
+                {compra ? (
+                  <Button size="sm" variant="outline" onClick={() => setBuscaAberta(true)}>
+                    <SearchCheck /> Trocar
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="outline" onClick={buscar}>
                     <SearchCheck /> Buscar
                   </Button>
                 )}
@@ -319,87 +373,81 @@ export default function CadastroPI() {
           <CardContent>
             {!compra ? (
               <p className="py-10 text-center text-[13.5px] text-muted-foreground">
-                Importe uma PI ou informe o CD Sysplan da compra em aberto para vincular.
+                Clique em Buscar para escolher uma compra em aberto ou digite o CD Sysplan.
               </p>
             ) : (
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <div><Label>Canal</Label><Select value={compra.dc_canal ?? ''} onChange={(e) => set('dc_canal', e.target.value)} placeholder="" options={opcoes('CANAL')} /></div>
-                <div><Label>Grupo</Label><Input value={compra.dc_grupo ?? ''} disabled /></div>
-                <div><Label>SubGrupo</Label><Select value={compra.dc_subgrupo ?? ''} onChange={(e) => set('dc_subgrupo', e.target.value)} placeholder="" options={opcoes('SUB GRUPO', cdGrupo)} /></div>
-                <div><Label>Status</Label><Select value={compra.dc_status ?? ''} onChange={(e) => set('dc_status', e.target.value)} placeholder="" options={opcoes('STATUS')} /></div>
-                <div><Label>PI</Label><Input value={compra.cd_pedido_fornecedor ?? ''} onChange={(e) => set('cd_pedido_fornecedor', e.target.value)} /></div>
-                <div><Label>Ref Fornecedor</Label><Input value={compra.cd_material_fornecedor ?? ''} onChange={(e) => set('cd_material_fornecedor', e.target.value)} /></div>
-                <div><Label>Fornecedor</Label><Select value={compra.dc_fornecedor ?? ''} onChange={(e) => set('dc_fornecedor', e.target.value)} placeholder="" options={opcoes('FORNECEDOR')} /></div>
-                <div><Label>Modal</Label><Select value={compra.dc_modal ?? ''} onChange={(e) => set('dc_modal', e.target.value)} placeholder="" options={opcoes('MODAL', cdGrupo)} /></div>
-                <div><Label>Quantidade</Label><Input type="number" value={compra.nr_quantidade ?? 0} onChange={(e) => set('nr_quantidade', Number(e.target.value))} /></div>
-                <div>
-                  <Label>Total FOB</Label>
-                  <Input
-                    type="number" step="0.01" value={compra.nr_total_fob ?? 0}
-                    onChange={(e) => {
-                      const total = Number(e.target.value);
-                      setCompra((f) => f ? ({
-                        ...f, nr_total_fob: total,
-                        nr_fob_negociado: total > 0 && (f.nr_quantidade ?? 0) > 0 ? total / (f.nr_quantidade ?? 1) : f.nr_fob_negociado,
-                      }) : f);
-                    }}
-                  />
+              <>
+                <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[13px]">
+                  <p className={cn(mudancas.length ? 'font-medium text-warn' : 'text-muted-foreground')}>
+                    {mudancas.length === 0 ? 'Tudo como está hoje' : mudancas.length === 1 ? '1 campo diferente de hoje' : `${mudancas.length} campos diferentes de hoje`}
+                  </p>
+                  <div className="flex gap-4 font-medium text-muted-foreground">
+                    {mudancas.length > 0 && <button type="button" className="hover:text-foreground" onClick={() => setCompra(hoje)}>Manter tudo de hoje</button>}
+                    {Object.keys(daPI).length > 0 && <button type="button" className="hover:text-foreground" onClick={() => hoje && setCompra(aplicarPI(hoje, daPI))}>Usar a PI</button>}
+                  </div>
                 </div>
-                <div><Label>FOB Médio</Label><Input value={formatNumber(compra.nr_fob_negociado ?? 0)} disabled /></div>
-                <div><Label>Preço Varejo</Label><Input type="number" step="0.01" value={compra.nr_preco_varejo ?? 0} onChange={(e) => set('nr_preco_varejo', Number(e.target.value))} /></div>
-                <div><Label>Delivery (PI)</Label><Input type="date" value={compra.dt_delivery ?? ''} onChange={(e) => { set('dt_delivery', e.target.value || null); set('dt_revised_delivery', e.target.value || null); }} /></div>
-                <div><Label>Recebimento</Label><Input type="date" value={compra.dt_recebimento ?? ''} onChange={(e) => set('dt_recebimento', e.target.value || null)} /></div>
-                <div><Label>Material Pai</Label><Input value={compra.cd_material_pai ?? ''} onChange={(e) => set('cd_material_pai', e.target.value)} /></div>
-                <div><Label>Pedido SAP</Label><Input value={compra.cd_pedido_sap ?? ''} onChange={(e) => set('cd_pedido_sap', e.target.value)} /></div>
-                <div><Label>Material 1</Label><Select value={compra.dc_material1 ?? ''} onChange={(e) => set('dc_material1', e.target.value)} placeholder="" options={opcoes('MATERIAL 1', cdGrupo)} /></div>
-                <div><Label>Material 2</Label><Select value={compra.dc_material2 ?? ''} onChange={(e) => set('dc_material2', e.target.value)} placeholder="" options={opcoes('MATERIAL 2', cdGrupo)} /></div>
-                <div><Label>Atributo 1</Label><Select value={compra.dc_atributo1 ?? ''} onChange={(e) => set('dc_atributo1', e.target.value)} placeholder="" options={opcoes('ATRIBUTO 1', cdGrupo)} /></div>
-                <div><Label>Atributo 2</Label><Select value={compra.dc_atributo2 ?? ''} onChange={(e) => set('dc_atributo2', e.target.value)} placeholder="" options={opcoes('ATRIBUTO 2', cdGrupo)} /></div>
-                <div><Label>Medidas</Label><Input value={compra.dc_medidas ?? ''} onChange={(e) => set('dc_medidas', e.target.value)} /></div>
-                <div><Label>Linha</Label><Select value={compra.dc_linha ?? ''} onChange={(e) => set('dc_linha', e.target.value)} placeholder="" options={opcoes('LINHA')} /></div>
-                <div><Label>Griffe</Label><Select value={compra.dc_griffe ?? ''} onChange={(e) => set('dc_griffe', e.target.value)} placeholder="" options={opcoes('GRIFFE')} /></div>
-                <div>
-                  <Label>Essential</Label>
-                  <Select
-                    value={String(compra.cd_essential ?? '')}
-                    onChange={(e) => set('cd_essential', Number(e.target.value) || 0)}
-                    disabled={compra.dc_linha !== 'ESSENTIAL'}
-                    placeholder=""
-                  >
-                    {(essentials ?? []).map((es: any) => (
-                      <option key={es.cd_essential} value={es.cd_essential}>{es.cd_essential} - {es.dc_essential}</option>
-                    ))}
-                  </Select>
+                <div className={cn('grid grid-cols-2 gap-x-3 gap-y-3.5', arquivo ? 'xl:grid-cols-3' : 'md:grid-cols-4')}>
+                  {lista('dc_canal', 'CANAL')}
+                  {linha('dc_grupo', <Input value={compra.dc_grupo ?? ''} disabled />)}
+                  {lista('dc_subgrupo', 'SUB GRUPO', cdGrupo)}
+                  {lista('dc_status', 'STATUS')}
+                  {texto('cd_pedido_fornecedor')}
+                  {texto('cd_material_fornecedor')}
+                  {lista('dc_fornecedor', 'FORNECEDOR')}
+                  {lista('dc_modal', 'MODAL', cdGrupo)}
+                  {numero('nr_quantidade', '1')}
+                  {numero('nr_total_fob')}
+                  {linha('nr_fob_negociado', <Input value={formatNumber(compra.nr_fob_negociado ?? 0)} disabled />)}
+                  {numero('nr_preco_varejo')}
+                  {data('dt_delivery')}
+                  {data('dt_recebimento')}
+                  {texto('cd_material_pai')}
+                  {texto('cd_pedido_sap')}
+                  {lista('dc_material1', 'MATERIAL 1', cdGrupo)}
+                  {lista('dc_material2', 'MATERIAL 2', cdGrupo)}
+                  {lista('dc_atributo1', 'ATRIBUTO 1', cdGrupo)}
+                  {lista('dc_atributo2', 'ATRIBUTO 2', cdGrupo)}
+                  {!/^RELOGIO/.test(compra.dc_grupo ?? '') && ([1, 2, 3, 4] as const).map((n) => lista(`dc_info${n}`, `INFO ${n}`, cdGrupo))}
+                  {texto('dc_medidas')}
+                  {lista('dc_linha', 'LINHA')}
+                  {lista('dc_griffe', 'GRIFFE')}
+                  {linha(
+                    'cd_essential',
+                    <Select
+                      value={String(compra.cd_essential ?? '')}
+                      onChange={(e) => set('cd_essential', Number(e.target.value) || 0)}
+                      disabled={compra.dc_linha !== 'ESSENTIAL'}
+                      placeholder=""
+                    >
+                      {(essentials ?? []).map((es: any) => (
+                        <option key={es.cd_essential} value={es.cd_essential}>{es.cd_essential} - {es.dc_essential}</option>
+                      ))}
+                    </Select>,
+                  )}
+                  {linha('dc_observacao', <Textarea value={compra.dc_observacao ?? ''} onChange={(e) => set('dc_observacao', e.target.value)} />, 'col-span-full')}
                 </div>
-                <div className="col-span-2 md:col-span-4">
-                  <Label>Observação</Label>
-                  <Textarea value={compra.dc_observacao ?? ''} onChange={(e) => set('dc_observacao', e.target.value)} />
-                </div>
-              </div>
+              </>
             )}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader><CardTitle>PI e foto</CardTitle></CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            {fotoUrl ? (
-              <img src={fotoUrl} alt="Foto do produto" className="w-full rounded-xl border bg-white object-contain" style={{ maxHeight: 200 }} />
-            ) : (
-              <div className="flex h-32 items-center justify-center rounded-xl border text-subtle">Sem foto</div>
-            )}
-            {pi && (
-              <div className="space-y-1 text-muted-foreground">
-                <p>PI: <b className="text-foreground">{pi.cdPI || '—'}</b></p>
-                <p>Fornecedor: <b className="text-foreground">{pi.fornecedor || '—'}</b></p>
-                <p>Ref: <b className="text-foreground">{pi.refFornecedor || '—'}</b></p>
-                <p>Delivery: <b className="text-foreground">{formatDate(pi.deliveryDate)}</b></p>
-                <p>Qtde: <b className="text-foreground">{formatNumber(pi.qtdTotal, 0)}</b> · FOB Total: <b className="text-foreground">{formatNumber(pi.fobTotal)}</b></p>
-                <p>Reorder: <b className="text-foreground">{pi.reorder || '—'}</b> · Last Model: <b className="text-foreground">{pi.lastModel || '—'}</b></p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <div className="space-y-4 lg:sticky lg:top-3">
+          {arquivo && (
+            <Card>
+              <CardContent className="pt-4 sm:pt-4"><PlanilhaPI arquivo={arquivo} /></CardContent>
+            </Card>
+          )}
+          <Card>
+            <CardHeader><CardTitle>Foto do produto</CardTitle></CardHeader>
+            <CardContent>
+              {fotoUrl ? (
+                <img src={fotoUrl} alt="Foto do produto" className="w-full rounded-xl border bg-white object-contain" style={{ maxHeight: 160 }} />
+              ) : (
+                <div className="flex h-24 items-center justify-center rounded-xl border text-[13.5px] text-subtle">Sem foto</div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
       {cores.length > 0 && (
@@ -440,6 +488,14 @@ export default function CadastroPI() {
             </p>
           </CardContent>
         </Card>
+      )}
+
+      {buscaAberta && (
+        <BuscaCompraAberta
+          resumoPI={pi ? [pi.cdPI && `PI ${pi.cdPI}`, pi.fornecedor, pi.refFornecedor && `Ref ${pi.refFornecedor}`].filter(Boolean).join(' · ') : ''}
+          aoEscolher={buscarCompra}
+          aoFechar={() => setBuscaAberta(false)}
+        />
       )}
 
       {editavel && compra && (

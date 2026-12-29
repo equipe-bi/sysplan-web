@@ -180,6 +180,18 @@
     @apply w-full rounded-[10px] border border-border bg-card text-[14px] text-foreground shadow-card transition-[border-color,box-shadow] duration-150 placeholder:text-subtle hover:border-border-forte focus:border-foreground/40 focus:outline-none focus:ring-4 focus:ring-foreground/5 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:hover:border-border;
   }
 
+  /* janela aberta só para ver: campo travado continua legível, sem cara de campo a preencher */
+  .so-leitura .campo:disabled {
+    @apply cursor-default border-transparent bg-card text-foreground opacity-100 shadow-none hover:border-transparent;
+  }
+  .so-leitura select + svg,
+  .so-leitura button {
+    @apply hidden;
+  }
+  .so-leitura input::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+
   /* botões do alto da página: no celular correm para o lado em vez de empilhar */
   .acoes {
     @apply -mx-4 flex items-center gap-2 overflow-x-auto px-4 scrollbar-none sm:mx-0 sm:flex-wrap sm:justify-end sm:overflow-visible sm:px-0;

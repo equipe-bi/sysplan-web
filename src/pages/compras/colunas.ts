@@ -28,9 +28,9 @@ export function campoParaColuna(campo: string): string {
 }
 
 /** Campos numéricos exibidos como inteiro (sem casas decimais) */
-const CAMPOS_INTEIROS = new Set(['NR_Quantidade', 'NR_LeadTime', 'CD_Compra', 'CD_Essential']);
+const CAMPOS_INTEIROS = new Set(['NR_Quantidade', 'NR_LeadTime']);
 /** Campos exibidos como número puro, sem separador de milhar (códigos) */
-const CAMPOS_CODIGO = new Set(['NR_AnoMes']);
+const CAMPOS_CODIGO = new Set(['NR_AnoMes', 'CD_Compra', 'CD_Essential']);
 
 export function renderizador(config: ConfigColuna): ((row: any) => string) | undefined {
   const col = campoParaColuna(config.campo);

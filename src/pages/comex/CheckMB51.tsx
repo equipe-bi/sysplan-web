@@ -212,7 +212,7 @@ export function CheckMB51({ editavel }: { editavel: boolean }) {
       {(data ?? []).length === 0 && !isLoading && (
         <Card>
           <CardContent className="p-6 text-center text-[13.5px] text-muted-foreground sm:p-6">
-            Nenhuma divergência encontrada. Importe o MB51 atualizado (botão acima) para rodar a conferência.
+            Nenhuma divergência encontrada.
           </CardContent>
         </Card>
       )}

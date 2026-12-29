@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as XLSX from 'xlsx';
-import { FileDown, FileUp, PlayCircle, RefreshCw } from 'lucide-react';
+import { FileDown, FileUp, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabase, fetchAll, fetchPaginasParalelo } from '@/lib/supabase';
+import { supabase, fetchPaginasParalelo } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useCombos, useCompradores } from '@/services/combos';
 import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
@@ -11,7 +11,7 @@ import { DataTable, type Coluna } from '@/components/DataTable';
 import { FiltroLista, FiltroTexto } from '@/components/ui/filtro';
 import { confirmar } from '@/components/ui/confirm';
 import { formatDate } from '@/lib/utils';
-import { baixarBlob, gerarArquivoFollowup, type LinhaFollowExport } from '@/lib/followup-excel';
+import { baixarBlob, gerarArquivoFollowup } from '@/lib/followup-excel';
 import { prepararExportacaoFollow } from '@/lib/followup-regra';
 import { AvaliacaoFollow } from './AvaliacaoFollow';
 
@@ -136,282 +136,29 @@ export default function FollowupFornecedor() {
     return r;
   }, [data, fornecedor, canal, grupo, pi, materialPai]);
 
-  // Aplica a regra (baixa sistema por chave + geração de novas linhas) sem exportar
-  const rotinas = useMutation({
-    mutationFn: async () => {
-      const r = await prepararExportacaoFollow({
-        fornecedor, canal, grupo, pi, materialPai,
-      });
-      return r;
-    },
-    onSuccess: (r) => {
-      toast.success(`Rotinas: ${r.baixados} baixa(s) sistema, ${r.gerados} follow-up(s) gerado(s).`);
-      registraLog('FollowFornecedor - Rotinas', 0, '', `baixas=${r.baixados}; novos=${r.gerados}`);
-      qc.invalidateQueries({ queryKey: ['followups'] });
-      qc.invalidateQueries({ queryKey: ['compras_lista'] });
-    },
-    onError: (e) => toast.error(String(e)),
-  });
-
   const [exportando, setExportando] = useState(false);
 
-  // --- Helper: fecha follows abertos quando houver correspondência no Acompanhamento (embarque encontrado)
-  async function baixaPorFUPComex(): Promise<number> {
-    const hoje = new Date().toISOString().slice(0, 10);
-    // busca follows abertos com cd_compra válido
-    const { data: follows, error: eF } = await supabase
-      .from('followup_fornecedor')
-      .select('cd_follow_forn, cd_compra')
-      .is('dt_fim_followup', null)
-      .not('cd_compra', 'is', null);
-    if (eF) throw eF;
-    if (!follows || follows.length === 0) return 0;
-
-    let count = 0;
-    // processa em blocos para evitar sobrecarga
-    for (let i = 0; i < follows.length; i += 200) {
-      const bloco = follows.slice(i, i + 200);
-      const cds = bloco.map((f: any) => f.cd_compra).filter(Boolean);
-      // busca acompanhamento para esses CDs com embarque preenchido
-      const { data: acomps, error: eA } = await supabase
-        .from('acompanhamento_importacoes')
-        .select('cd_compra, cd_embarque')
-        .in('cd_compra', cds)
-        .not('cd_embarque', 'is', null)
-        .limit(1000);
-      if (eA) throw eA;
-      const mapA = new Map<number, any>();
-      for (const a of acomps ?? []) mapA.set(a.cd_compra, a);
-
-      for (const f of bloco) {
-        const a = mapA.get(f.cd_compra);
-        if (a) {
-          const hojeStr = hoje;
-          const atualizacao: Record<string, any> = {
-            dt_fim_followup: hojeStr,
-            dc_avaliacao_comprador: 'BAIXA SISTEMA',
-            dc_observacao_avaliacao: `Encontrado em AcompImportacoes: embarque ${a.cd_embarque}`,
-            dt_avaliacao_comprador: hojeStr,
-          };
-          const { error: eU } = await supabase.from('followup_fornecedor').update(atualizacao).eq('cd_follow_forn', f.cd_follow_forn);
-          if (!eU) count++;
-        }
-      }
-    }
-    return count;
-  }
-
-  // --- Helper: cria follow-ups para compras cujo mês/ano de recebimento é maior que o atual
-  //           e que não aparecem no Acompanhamento nem têm follow aberto.
-  async function sincronizarChaves(): Promise<number> {
-    const hoje = new Date();
-    const inicioProximoMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1).toISOString().slice(0, 10);
-
-    // busca compras com dt_recebimento >= inicioProximoMes
-    const compras: any[] = [];
-    let offset = 0;
-    while (true) {
-      const { data: page, error } = await supabase
-        .from('controle_compras')
-        .select('cd_compra, cd_pedido_sap, cd_material_pai, dc_fornecedor, dt_recebimento, dt_revised_delivery, dc_modal')
-        .gte('dt_recebimento', inicioProximoMes)
-        .neq('dc_status', 'EXCLUIDO')
-        .order('dt_recebimento')
-        .range(offset, offset + 999);
-      if (error) throw error;
-      compras.push(...(page ?? []));
-      if (!page || page.length < 1000) break;
-      offset += 1000;
-    }
-    if (compras.length === 0) return 0;
-
-    let criados = 0;
-    for (const c of compras) {
-      // verifica se existe Acompanhamento com mesma chave (pedido sap + material pai)
-      const { data: ac, error: eAc } = await supabase
-        .from('acompanhamento_importacoes')
-        .select('id, cd_compra, cd_embarque')
-        .eq('cd_pedido_sap', c.cd_pedido_sap)
-        .eq('cd_material_pai', c.cd_material_pai)
-        .limit(1)
-        .maybeSingle();
-      if (eAc) throw eAc;
-      if (ac) continue; // já existe informação no AcompImportacoes
-
-      // verifica if existe follow aberto para essa compra
-      const { data: openF } = await supabase
-        .from('followup_fornecedor')
-        .select('*')
-        .eq('cd_compra', c.cd_compra)
-        .is('dt_fim_followup', null)
-        .limit(1)
-        .maybeSingle();
-      if (openF) continue; // já existe follow aguardando resposta -> usar essa linha
-
-      // busca o último follow (com resposta) para copiar resposta se houver
-      const { data: lastF } = await supabase
-        .from('followup_fornecedor')
-        .select('*')
-        .eq('cd_compra', c.cd_compra)
-        .not('dt_fim_followup', 'is', null)
-        .order('cd_follow_forn', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (lastF) {
-        // cria nova linha copiando campos relevantes da última resposta (aplica resposta antiga)
-        const payload: Record<string, any> = {
-          cd_compra: c.cd_compra,
-          dt_revised_delivery_original: lastF.dt_revised_delivery_original ?? lastF.dt_revised_delivery_proposta ?? c.dt_revised_delivery,
-          dt_recebimento_cb_original: lastF.dt_recebimento_cb_original ?? c.dt_recebimento,
-          dc_modal_original: lastF.dc_modal_original ?? c.dc_modal,
-          dt_inicio_followup: new Date().toISOString().slice(0, 10),
-          dc_status_fornecedor: lastF.dc_status_fornecedor ?? 'PENDENTE',
-          dc_avaliacao_comprador: lastF.dc_avaliacao_comprador ?? 'PENDENTE',
-        };
-        const { data: created, error: eC } = await supabase.from('followup_fornecedor').insert(payload).select('cd_follow_forn, cd_compra');
-        if (eC) throw eC;
-        if (created && created.length > 0) criados += created.length;
-      } else {
-        // cria snapshot básico (sem resposta anterior)
-        const payload: Record<string, any> = {
-          cd_compra: c.cd_compra,
-          dt_revised_delivery_original: c.dt_revised_delivery,
-          dt_recebimento_cb_original: c.dt_recebimento,
-          dc_modal_original: c.dc_modal,
-          dt_inicio_followup: new Date().toISOString().slice(0, 10),
-          dc_status_fornecedor: 'PENDENTE',
-          dc_avaliacao_comprador: 'PENDENTE',
-        };
-        const { data: created, error: eC } = await supabase.from('followup_fornecedor').insert(payload).select('cd_follow_forn, cd_compra');
-        if (eC) throw eC;
-        if (created && created.length > 0) criados += created.length;
-      }
-    }
-
-    return criados;
-  }
-
   /**
-   * Exporta o follow-up do fornecedor selecionado na máscara oficial (senha Plan8):
-   * compras não excluídas com Revised Delivery do mês atual até +10 meses.
-   * Compras sem follow em aberto ganham um novo follow (snapshot das datas atuais).
+   * Um clique: baixa o que já embarcou, gera a necessidade das compras futuras e baixa o arquivo com as linhas
+   * aguardando resposta do filtro da tela, todos os fornecedores em um arquivo só.
    */
-  // Core: gera e baixa arquivo para um único fornecedor (reutilizável)
-  async function gerarExportParaFornecedor(fornec: string) {
-    const hoje = new Date();
-    const inicioMes = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-01`;
-    const limite = new Date(hoje.getFullYear(), hoje.getMonth() + 10, 1);
-    const fimJanela = `${limite.getFullYear()}-${String(limite.getMonth() + 1).padStart(2, '0')}-01`;
-
-    const compras = await fetchAll<any>((inicio, fim) =>
-      supabase
-        .from('controle_compras')
-        .select('cd_compra, dc_fornecedor, cd_pedido_fornecedor, cd_material_fornecedor, cd_pedido_sap, cd_material_pai, dc_grupo, dc_canal, dc_linha, dc_griffe, dt_revised_delivery, dt_recebimento, dc_modal')
-        .eq('dc_fornecedor', fornec)
-        .neq('dc_status', 'EXCLUIDO')
-        .gte('dt_revised_delivery', inicioMes)
-        .lt('dt_revised_delivery', fimJanela)
-        .order('dt_revised_delivery')
-        .range(inicio, fim),
-    );
-    if (compras.length === 0) return 0;
-
-    // Follows em aberto existentes dessas compras (consulta em blocos de 300 CDs)
-    const followPorCompra = new Map<number, any>();
-    const cds = compras.map((c) => c.cd_compra);
-    for (let i = 0; i < cds.length; i += 300) {
-      const { data: bloco, error } = await supabase
-        .from('followup_fornecedor')
-        .select('cd_follow_forn, cd_compra, dt_revised_delivery_original, dt_recebimento_cb_original, dc_modal_original')
-        .is('dt_fim_followup', null)
-        .in('cd_compra', cds.slice(i, i + 300))
-        .limit(1000);
-      if (error) throw error;
-      for (const f of bloco ?? []) followPorCompra.set(f.cd_compra, f);
-    }
-
-    // Cria follow (snapshot) para compras sem follow em aberto
-    const semFollow = compras.filter((c) => !followPorCompra.has(c.cd_compra));
-    if (semFollow.length > 0) {
-      const { data: criados, error } = await supabase
-        .from('followup_fornecedor')
-        .insert(
-          semFollow.map((c) => ({
-            cd_compra: c.cd_compra,
-            dt_revised_delivery_original: c.dt_revised_delivery,
-            dt_recebimento_cb_original: c.dt_recebimento,
-            dc_modal_original: c.dc_modal,
-            dt_inicio_followup: new Date().toISOString().slice(0, 10),
-            dc_status_fornecedor: 'PENDENTE',
-            dc_avaliacao_comprador: 'PENDENTE',
-          })),
-        )
-        .select('cd_follow_forn, cd_compra, dt_revised_delivery_original, dt_recebimento_cb_original, dc_modal_original');
-      if (error) throw error;
-      for (const f of criados ?? []) followPorCompra.set(f.cd_compra, f);
-    }
-
-    const linhas: LinhaFollowExport[] = compras
-      .filter((c) => followPorCompra.has(c.cd_compra))
-      .map((c) => {
-        const f = followPorCompra.get(c.cd_compra)!;
-        return {
-          cdFollow: f.cd_follow_forn,
-          cdCompra: c.cd_compra,
-          supplier: c.dc_fornecedor ?? '',
-          supplierOrder: c.cd_pedido_fornecedor ?? '',
-          supplierReference: c.cd_material_fornecedor ?? '',
-          cbOrder: c.cd_pedido_sap ?? '',
-          cdReference: c.cd_material_pai ?? '',
-          group: `${c.dc_grupo ?? ''} ${c.dc_canal ?? ''}`.trim(),
-          collection: `${c.dc_linha ?? ''} | ${c.dc_griffe ?? ''}`,
-          deliveryDate: f.dt_revised_delivery_original ?? c.dt_revised_delivery,
-          cbArrivalDate: f.dt_recebimento_cb_original ?? c.dt_recebimento,
-          modal: f.dc_modal_original ?? c.dc_modal ?? '',
-        };
-      });
-
-    const blob = await gerarArquivoFollowup(linhas);
-    const nome = `Followup_Fornecedor_${new Date().toISOString().slice(0, 10).replace(/-/g, '')} - ${fornec.replace(/[\\/]/g, '')}.xlsx`;
-    baixarBlob(blob, nome);
-    registraLog('FollowFornecedor - Exportacao', 0, '', `${fornec}: ${linhas.length} linhas`);
-    return linhas.length;
-  }
-
-  /**
-   * Exporta conforme os filtros da tela — UM único arquivo com todos os fornecedores
-   * do filtro (se filtrar por fornecedor, sai só ele). Aplica a regra por chave
-   * (Material Pai + Pedido SAP): baixa sistema dos que já têm info no FUP Comex /
-   * Agente de Carga e gera novas linhas para recebimento futuro, exportando apenas
-   * as linhas de follow SEM resposta.
-   */
-  const exportarTodos = async () => {
+  const exportar = async () => {
     setExportando(true);
     try {
-      const { baixados, gerados, linhasPorFornecedor } = await prepararExportacaoFollow({
-        fornecedor, canal, grupo, pi, materialPai,
-      });
-      // junta todos os fornecedores num único arquivo, ordenado por fornecedor
-      const linhas = [...linhasPorFornecedor.entries()]
-        .sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))
-        .flatMap(([, ls]) => ls);
+      const { baixados, gerados, linhas } = await prepararExportacaoFollow({ fornecedor, canal, grupo, pi, materialPai });
+      qc.invalidateQueries({ queryKey: ['followups'] });
+      const resumo = `${gerados} gerado(s), ${baixados} com baixa por embarque`;
       if (linhas.length === 0) {
-        toast.info('Nenhuma linha de follow sem resposta para exportar no filtro atual.');
+        toast.info(`Nada aguardando resposta neste filtro: ${resumo}.`);
         return;
       }
       const blob = await gerarArquivoFollowup(linhas);
       const sufixo = fornecedor ? ` - ${fornecedor.replace(/[\\/]/g, '')}` : '';
-      const nome = `Followup_Fornecedor_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${sufixo}.xlsx`;
-      baixarBlob(blob, nome);
-      registraLog('FollowFornecedor - Exportacao', 0, '', `${linhasPorFornecedor.size} fornecedores, ${linhas.length} linhas (baixa=${baixados}, gerados=${gerados})`);
-      toast.success(
-        `Arquivo gerado — ${linhas.length} linha(s) de ${linhasPorFornecedor.size} fornecedor(es). Baixa sistema: ${baixados}; gerados: ${gerados}. (senha Plan8)`,
-        { duration: 9000 },
-      );
-      qc.invalidateQueries({ queryKey: ['followups'] });
+      baixarBlob(blob, `Followup_Fornecedor_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${sufixo}.xlsx`);
+      registraLog('FollowFornecedor - Exportacao', 0, '', `${linhas.length} linhas (baixa=${baixados}, gerados=${gerados})`);
+      toast.success(`Arquivo com ${linhas.length} linha(s): ${resumo}. Senha Plan8.`, { duration: 9000 });
     } catch (e: any) {
-      toast.error(e.message ?? String(e));
+      toast.error(`O arquivo não foi gerado: ${e.message ?? String(e)}`);
     } finally {
       setExportando(false);
     }
@@ -485,24 +232,27 @@ export default function FollowupFornecedor() {
     for (const l of validas) {
       const cd = Number(l['CD Follow']);
       const cdCompra = Number(l['CD Compra']);
-      const { error: e1 } = await supabase
-        .from('followup_fornecedor')
-        .update({
-          dc_status_fornecedor: l['Production Status'],
-          dc_observacao_fornecedor: l['Supplier Comments'],
-          dt_revised_delivery_proposta: dt(l['Revised Delivery Date']),
-          dc_numero_bl: l['BL - bill of lading Number'],
-          dc_avaliacao_fornecedor: l['Status fornecedor'],
-          dc_avaliacao_comprador: l['Avaliação Comprador'],
-          dc_observacao_avaliacao: l['Observação Comprador'],
-          dt_novo_recebimento_comprador: dt(l['Novo Recebimento']),
-          dt_novo_delivery_comprador: dt(l['Novo Delivery']),
-          dc_novo_modal_comprador: l['Novo Modal'],
-          dc_avaliacao_final: l['Avaliação Final'],
-          dt_avaliacao_comprador: new Date().toISOString().slice(0, 10),
-          dt_fim_followup: new Date().toISOString().slice(0, 10),
-        })
-        .eq('cd_follow_forn', cd);
+      const resposta = {
+        dc_status_fornecedor: l['Production Status'],
+        dc_observacao_fornecedor: l['Supplier Comments'],
+        dt_revised_delivery_proposta: dt(l['Revised Delivery Date']),
+        dc_numero_bl: l['BL - bill of lading Number'],
+        dc_avaliacao_fornecedor: l['Status fornecedor'],
+        dc_avaliacao_comprador: l['Avaliação Comprador'],
+        dc_observacao_avaliacao: l['Observação Comprador'],
+        dt_novo_recebimento_comprador: dt(l['Novo Recebimento']),
+        dt_novo_delivery_comprador: dt(l['Novo Delivery']),
+        dc_novo_modal_comprador: l['Novo Modal'],
+        dc_avaliacao_final: l['Avaliação Final'],
+        dt_avaliacao_comprador: new Date().toISOString().slice(0, 10),
+        dt_fim_followup: new Date().toISOString().slice(0, 10),
+      };
+      const { data: achado, error: e1 } = await supabase
+        .from('followup_fornecedor').update(resposta).eq('cd_follow_forn', cd).select('cd_follow_forn');
+      // número que não existe mais (linha repetida retirada): a resposta vale para o follow em aberto da mesma compra
+      if (!e1 && !achado?.length && cdCompra) {
+        await supabase.from('followup_fornecedor').update(resposta).eq('cd_compra', cdCompra).is('dt_fim_followup', null);
+      }
       if (e1) {
         toast.error(`Follow ${cd}: ${e1.message}`);
         continue;
@@ -575,8 +325,7 @@ export default function FollowupFornecedor() {
           <Acao icone={RefreshCw} rotulo="Atualizar" soIcone onClick={() => refetch()} />
           {editavel && (
             <>
-              <Acao icone={PlayCircle} rotulo="Gerar necessidade + baixa automática" loading={rotinas.isPending} onClick={() => rotinas.mutate()} />
-              <Acao icone={FileDown} rotulo="Exportar (conforme filtro)" loading={exportando} onClick={exportarTodos} />
+              <Acao icone={FileDown} rotulo="Exportar" loading={exportando} onClick={exportar} />
               <label>
                 <Acao icone={FileUp} rotulo="Importar respostas" loading={importando} onClick={() => document.getElementById('imp-follow')?.click()} />
                 <input
