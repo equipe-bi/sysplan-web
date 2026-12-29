@@ -4,6 +4,7 @@ import {
   type AbaPendencia, type Bloco, type ColunaRelatorio, type LinhaMeses, type Relatorio,
 } from '@/lib/controle-importacao';
 import type { Fase } from '@/lib/etapas-importacao';
+import { abrirExcelJS } from '@/lib/excel';
 import { formatMes, formatNumber, formatPercent } from '@/lib/utils';
 
 /** Relatório do Controle de Importação: Resumo, uma aba por pendência e as duas bases */
@@ -295,7 +296,7 @@ async function acertarXml(buffer: ArrayBuffer): Promise<ArrayBuffer> {
 }
 
 export async function gerarControleImportacao(rel: Relatorio, despachante: any[], contexto: string): Promise<Blob> {
-  const ExcelJS = (await import('exceljs')).default;
+  const ExcelJS = await abrirExcelJS();
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Sysplan';
 

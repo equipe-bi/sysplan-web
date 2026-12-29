@@ -6,6 +6,7 @@
  *  - Aba DePara, oculta: dicionários de status/avaliação/modal usados por fórmulas e listas
  *  - Planilha protegida com senha Plan8 (só células liberadas são editáveis)
  */
+import { abrirExcelJS } from '@/lib/excel';
 
 export interface LinhaFollowExport {
   cdFollow: number;
@@ -69,7 +70,7 @@ function formulas(r: number): Record<string, string> {
 }
 
 export async function gerarArquivoFollowup(linhas: LinhaFollowExport[]): Promise<Blob> {
-  const ExcelJS = (await import('exceljs')).default;
+  const ExcelJS = await abrirExcelJS();
   const wb = new ExcelJS.Workbook();
 
   // ---------- Aba Orders ----------

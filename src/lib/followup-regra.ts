@@ -8,7 +8,7 @@ import type { LinhaFollowExport } from '@/lib/followup-excel';
  * 2) Compra que já tem follow em aberto fica com o mesmo CD Follow, com as datas e o modal atuais da compra.
  * 3) Geração: só sem follow em aberto, com PI, recebimento em mês futuro e sem embarque. A resposta do último follow
  *    encerrado é copiada para a nova linha.
- * 4) Linhas do arquivo: uma por compra aguardando resposta, conforme o filtro da tela.
+ * 4) Linhas do arquivo: uma por compra com PI aguardando resposta, conforme o filtro da tela.
  */
 
 export interface FiltroExport {

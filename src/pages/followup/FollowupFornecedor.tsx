@@ -11,6 +11,7 @@ import { DataTable, type Coluna } from '@/components/DataTable';
 import { FiltroLista, FiltroTexto } from '@/components/ui/filtro';
 import { confirmar } from '@/components/ui/confirm';
 import { formatDate } from '@/lib/utils';
+import { abrirExcelJS, avisarFalhaExcel } from '@/lib/excel';
 import { baixarBlob, gerarArquivoFollowup } from '@/lib/followup-excel';
 import { prepararExportacaoFollow } from '@/lib/followup-regra';
 import { AvaliacaoFollow } from './AvaliacaoFollow';
@@ -145,6 +146,7 @@ export default function FollowupFornecedor() {
   const exportar = async () => {
     setExportando(true);
     try {
+      await abrirExcelJS(); // sem o gerador nem começa: nada muda no banco
       const { baixados, gerados, linhas } = await prepararExportacaoFollow({ fornecedor, canal, grupo, pi, materialPai });
       qc.invalidateQueries({ queryKey: ['followups'] });
       const resumo = `${gerados} gerado(s), ${baixados} com baixa por embarque`;
@@ -157,8 +159,8 @@ export default function FollowupFornecedor() {
       baixarBlob(blob, `Followup_Fornecedor_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${sufixo}.xlsx`);
       registraLog('FollowFornecedor - Exportacao', 0, '', `${linhas.length} linhas (baixa=${baixados}, gerados=${gerados})`);
       toast.success(`Arquivo com ${linhas.length} linha(s): ${resumo}. Senha Plan8.`, { duration: 9000 });
-    } catch (e: any) {
-      toast.error(`O arquivo não foi gerado: ${e.message ?? String(e)}`);
+    } catch (e) {
+      avisarFalhaExcel('O arquivo não foi gerado', e);
     } finally {
       setExportando(false);
     }
@@ -247,9 +249,11 @@ export default function FollowupFornecedor() {
         dt_avaliacao_comprador: new Date().toISOString().slice(0, 10),
         dt_fim_followup: new Date().toISOString().slice(0, 10),
       };
-      const { data: achado, error: e1 } = await supabase
-        .from('followup_fornecedor').update(resposta).eq('cd_follow_forn', cd).select('cd_follow_forn');
-      // número que não existe mais (linha repetida retirada): a resposta vale para o follow em aberto da mesma compra
+      // o número só vale junto com a compra: o Access e o app já deram o mesmo número a compras diferentes
+      let alvo = supabase.from('followup_fornecedor').update(resposta).eq('cd_follow_forn', cd);
+      if (cdCompra) alvo = alvo.eq('cd_compra', cdCompra);
+      const { data: achado, error: e1 } = await alvo.select('cd_follow_forn');
+      // número que não é desta compra: a resposta vale para o follow em aberto dela
       if (!e1 && !achado?.length && cdCompra) {
         await supabase.from('followup_fornecedor').update(resposta).eq('cd_compra', cdCompra).is('dt_fim_followup', null);
       }

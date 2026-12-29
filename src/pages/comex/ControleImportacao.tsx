@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarDays, FileDown, RefreshCw, X } from 'lucide-react';
-import { toast } from 'sonner';
 import { supabase, fetchAll } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
@@ -12,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/misc';
 import { COLUNAS_BASE, COLUNAS_COMEX, COLUNAS_PRODUTO, chavePedido, montarRelatorio, type LinhaImportacao } from '@/lib/controle-importacao';
 import { gerarControleImportacao } from '@/lib/controle-importacao-excel';
+import { avisarFalhaExcel } from '@/lib/excel';
 import { baixarBlob } from '@/lib/followup-excel';
 import { exportarExcel } from '@/lib/exportar';
 import { formatMes, formatNumber, hojeISO } from '@/lib/utils';
@@ -133,8 +133,8 @@ export default function ControleImportacao() {
       ].join('  ·  ');
       baixarBlob(await gerarControleImportacao(rel, despachante, contexto), `SysPlan_ControleImportacao_${hojeISO().replace(/-/g, '')}.xlsx`);
       registraLog('Comex - Relatorio - Exportacao');
-    } catch (e: any) {
-      toast.error(`Não foi possível gerar o relatório: ${e.message}`);
+    } catch (e) {
+      avisarFalhaExcel('Não foi possível gerar o relatório', e);
     } finally {
       setGerando(false);
     }
