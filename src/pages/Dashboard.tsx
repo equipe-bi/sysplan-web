@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowUpRight, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Alternar } from '@/components/ui/alternar';
 import { supabase, fetchPaginasParalelo } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { Card } from '@/components/ui/card';
@@ -30,25 +31,6 @@ const inteiro = (n: number) => formatNumber(n, 0);
 const plural = (n: number, um: string, varios: string) => `${inteiro(n)} ${n === 1 ? um : varios}`;
 const compras = (n: number) => plural(n, 'compra', 'compras');
 const dinheiro = (n: number | null, moeda: string) => (n == null ? '—' : `${moeda} ${formatNumber(n)}`);
-
-/** Um de cada: tipo de produto, ano, abertura */
-function Alternar<T extends string | number>({ rotulo, valor, opcoes, aoTrocar }: { rotulo: string; valor: T; opcoes: [T, string][]; aoTrocar: (v: T) => void }) {
-  return (
-    <div role="group" aria-label={rotulo} className="flex shrink-0 rounded-[10px] bg-accent p-0.5 max-sm:w-full">
-      {opcoes.map(([v, nome]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={v === valor}
-          onClick={() => aoTrocar(v)}
-          className={cn('h-8 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors max-sm:flex-1 max-sm:px-1.5 sm:h-7', v === valor ? 'bg-card text-foreground shadow-card' : 'text-muted-foreground hover:text-foreground')}
-        >
-          {nome}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** Variação sem verde nem vermelho: comprar mais ou menos não é bom nem ruim por si */
 function Variacao({ valor, className }: { valor: number | null; className?: string }) {

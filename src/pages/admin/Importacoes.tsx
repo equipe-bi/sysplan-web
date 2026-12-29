@@ -11,6 +11,7 @@ const BASES: [string, string][] = [
   ['pedido_sap', 'Pedidos do SAP'],
   ['fup_comex', 'FUP Comex'],
   ['mb51', 'Entradas do SAP (MB51)'],
+  ['ajuste_dia', 'Entradas do SAP: dia que conta no mês anterior'],
   ['material', 'Cadastro de material'],
   ['pdv_loja', 'PDV: lojas do SAP'],
   ['pdv_movimento', 'PDV: movimento das lojas'],

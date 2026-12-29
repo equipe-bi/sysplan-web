@@ -24,9 +24,9 @@ const COR_FASE: Record<Fase, string> = { Produto: 'FF9A5A06', Embarque: 'FF2C55C
 const NUMERO = '#,##0;-#,##0;"—"';
 const DATA = 'dd/mm/yyyy';
 
-const fonte = (extra: object = {}) => ({ name: 'Segoe UI', size: 10, color: { argb: TEXTO }, ...extra });
-const cor = (argb: string) => ({ type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb } });
-const fio = (argb = LINHA, style: 'thin' | 'medium' = 'thin') => ({ style, color: { argb } });
+export const fonte = (extra: object = {}) => ({ name: 'Segoe UI', size: 10, color: { argb: TEXTO }, ...extra });
+export const cor = (argb: string) => ({ type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb } });
+export const fio = (argb = LINHA, style: 'thin' | 'medium' = 'thin') => ({ style, color: { argb } });
 
 /** O Excel guarda a data sem fuso; em UTC o dia não muda */
 const data = (iso: unknown) => (iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00Z`) : null);
@@ -43,7 +43,7 @@ const FORMATO: Partial<Record<NonNullable<ColunaRelatorio['tipo']>, string>> = {
 const letra = (n: number): string => (n > 26 ? letra(Math.floor((n - 1) / 26)) : '') + String.fromCharCode(65 + ((n - 1) % 26));
 
 /** Faixa azul do alto: título e filtros à esquerda, números na mesma altura à direita */
-function faixa(ws: Worksheet, titulo: string, contexto: string, ate: number, numeros: { rotulo: string; valor: number | string; de: number; ate: number }[]) {
+export function faixa(ws: Worksheet, titulo: string, contexto: string, ate: number, numeros: { rotulo: string; valor: number | string; de: number; ate: number }[]) {
   [8, 26, 18, 8].forEach((altura, i) => {
     const linha = ws.getRow(i + 1);
     linha.height = altura;
@@ -71,14 +71,14 @@ function faixa(ws: Worksheet, titulo: string, contexto: string, ate: number, num
   }
 }
 
-function cabecalho(c: Cell, texto: string, direita = false) {
+export function cabecalho(c: Cell, texto: string, direita = false) {
   c.value = texto;
   c.font = fonte({ size: 9, bold: true, color: { argb: BRANCO } });
   c.fill = cor(TINTA);
   c.alignment = { horizontal: direita ? 'right' : 'left', vertical: 'middle', indent: 1 };
 }
 
-const pagina = (linhas?: string) => ({
+export const pagina = (linhas?: string) => ({
   orientation: 'landscape' as const,
   paperSize: 9,
   fitToPage: true,
@@ -89,7 +89,7 @@ const pagina = (linhas?: string) => ({
 });
 
 /** Tabela de linhas soltas, a partir de (linha, coluna): cabeçalho escuro, fio fino e, com `total`, a soma do que o filtro deixar */
-function tabela(ws: Worksheet, colunas: ColunaRelatorio[], dados: any[], linha: number, coluna: number, opcoes: { total?: boolean; estilo?: (c: Cell, r: any, col: ColunaRelatorio) => void; separa?: (r: any, anterior: any) => boolean } = {}) {
+export function tabela(ws: Worksheet, colunas: ColunaRelatorio[], dados: any[], linha: number, coluna: number, opcoes: { total?: boolean; estilo?: (c: Cell, r: any, col: ColunaRelatorio) => void; separa?: (r: any, anterior: any) => boolean } = {}) {
   const direita = (c: ColunaRelatorio) => c.tipo === 'quantidade' || c.tipo === 'dias';
   ws.getRow(linha).height = 22;
   colunas.forEach((c, i) => {
@@ -134,7 +134,7 @@ function tabela(ws: Worksheet, colunas: ColunaRelatorio[], dados: any[], linha: 
   });
 }
 
-function rotulo(ws: Worksheet, linha: number, coluna: number, texto: string) {
+export function rotulo(ws: Worksheet, linha: number, coluna: number, texto: string) {
   const c = ws.getCell(linha, coluna);
   c.value = texto.toUpperCase();
   c.font = fonte({ size: 9, bold: true, color: { argb: ROTULO } });
@@ -284,7 +284,7 @@ function abaBase(wb: Workbook, nome: string, colunas: ColunaRelatorio[], dados: 
  * Dois acertos que o exceljs não faz: a ordem de outlinePr, sem a qual o Excel recusa o arquivo, e o aviso verde de
  * número como texto (pedido e código ficam como texto, para cruzar com o SAP).
  */
-async function acertarXml(buffer: ArrayBuffer): Promise<ArrayBuffer> {
+export async function acertarXml(buffer: ArrayBuffer): Promise<ArrayBuffer> {
   const JSZip = (await import('jszip')).default;
   const zip = await JSZip.loadAsync(buffer);
   for (const nome of Object.keys(zip.files).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n))) {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ImageOff, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabase } from '@/lib/supabase';
+import { supabase, fetchPaginasParalelo } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { buscarFotoProduto, daExtranet, fotoFalhou, melhorFoto, salvarFotoProduto, type FotoGuardada } from '@/lib/fotos';
 import { comprimirImagem, salvarCopiaLocal } from '@/lib/imagem';
@@ -49,6 +49,23 @@ export function useFotoProduto(refFornecedor: string | null, materialPai: string
 /** Óculos na extranet vem quadrado, com muita margem branca: preenche a caixa pela largura */
 const comMargem = (img: HTMLImageElement) => img.naturalWidth === img.naturalHeight && daExtranet(img.src) && /\/(OC|LV|ML)\./.test(img.src);
 
+/** Fotos do depósito do Napalma por referência do fornecedor ou material pai, carregadas uma vez. A da extranet vem antes delas */
+export function useMapaFotos() {
+  const { data } = useQuery({
+    queryKey: ['fotos_produto_mapa'],
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { count } = await supabase.from('fotos_produto').select('cd_ref_fornecedor', { count: 'exact', head: true });
+      const linhas = await fetchPaginasParalelo<{ cd_ref_fornecedor: string; url: string; atualizado_por: string | null }>(
+        (i, f) => supabase.from('fotos_produto').select('cd_ref_fornecedor, url, atualizado_por').order('cd_ref_fornecedor').range(i, f),
+        count ?? 0,
+      );
+      return new Map<string, FotoGuardada>(linhas.map((l) => [l.cd_ref_fornecedor, { url: l.url, enviada: !!l.atualizado_por }]));
+    },
+  });
+  return data;
+}
+
 /** Miniatura das listas */
 export function Miniatura({ materialPai, guardada }: { materialPai: string | null | undefined; guardada: FotoGuardada | undefined }) {
   const { url, falhou } = useMelhorFoto(materialPai, guardada, 'mini');
@@ -58,12 +75,12 @@ export function Miniatura({ materialPai, guardada }: { materialPai: string | nul
       src={url}
       alt=""
       loading="lazy"
-      className="h-10 w-14 rounded border bg-white object-contain"
+      className="h-9 w-12 rounded border bg-white object-contain"
       onLoad={(e) => comMargem(e.currentTarget) && e.currentTarget.classList.replace('object-contain', 'object-cover')}
       onError={falhou}
     />
   ) : (
-    <div className="h-10 w-14 rounded border border-dashed opacity-30" />
+    <div className="h-9 w-12 rounded bg-muted" />
   );
 }
 

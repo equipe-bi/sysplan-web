@@ -30,16 +30,19 @@ const VAZIA: Partial<Compra> = {
 export function EdicaoCompra({
   cdCompra,
   somenteLeitura = false,
+  inicial,
   onFechar,
 }: {
   cdCompra: number;
+  /** compra nova: campos que já vêm preenchidos */
+  inicial?: Partial<Compra>;
   /** quem só vê a Lista de Compras: abre com tudo travado, sem Salvar e sem bloquear a compra para os outros */
   somenteLeitura?: boolean;
   onFechar: (salvou: boolean) => void;
 }) {
   const { usuario, registraLog } = useAuth();
   const qc = useQueryClient();
-  const [form, setForm] = useState<Partial<Compra>>(VAZIA);
+  const [form, setForm] = useState<Partial<Compra>>({ ...VAZIA, ...inicial });
   const [salvando, setSalvando] = useState(false);
   const [fotoPendente, setFotoPendente] = useState<File | null>(null);
   const novo = cdCompra === 0;

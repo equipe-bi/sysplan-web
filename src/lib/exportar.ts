@@ -13,6 +13,16 @@ function montaMatriz(colunas: ColunaExport[], dados: Record<string, any>[]) {
   return { header, rows };
 }
 
+/** Data do banco ('2026-12-29' ou com hora) como data de verdade na planilha, no horário local */
+export function dataExcel(valor: string | null | undefined) {
+  if (!valor) return '';
+  const comHora = valor.length > 10;
+  const d = new Date(comHora ? valor : `${valor}T00:00:00Z`);
+  if (isNaN(d.getTime())) return valor;
+  const ms = d.getTime() - (comHora ? d.getTimezoneOffset() * 60_000 : 0);
+  return { t: 'n', v: ms / 86_400_000 + 25569, z: comHora ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy' };
+}
+
 export function exportarExcel(
   colunas: ColunaExport[],
   dados: Record<string, any>[],
@@ -54,14 +64,16 @@ export function exportarPdf(
   const { header, rows } = montaMatriz(colunas, dados);
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt' });
   doc.setFontSize(14);
-  doc.text(titulo, 40, 36);
+  doc.text(titulo, 24, 32);
   doc.setFontSize(9);
-  doc.text(`Gerado em ${new Date().toLocaleString('pt-BR')}`, 40, 52);
+  doc.text(`Gerado em ${new Date().toLocaleString('pt-BR')}`, 24, 46);
   autoTable(doc, {
     head: [header],
     body: rows.map((r) => r.map((v) => String(v))),
-    startY: 64,
-    styles: { fontSize: 7, cellPadding: 2 },
+    startY: 56,
+    margin: 24,
+    rowPageBreak: 'avoid',
+    styles: { fontSize: 6.5, cellPadding: 2 },
     headStyles: { fillColor: [31, 58, 122] },
   });
   doc.save(`${nomeArquivo}.pdf`);

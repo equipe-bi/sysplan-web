@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Filter, Search } from 'lucide-react';
 import { useCelular } from '@/lib/celular';
-import { cn } from '@/lib/utils';
+import { cn, formatDate, formatMes } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { PainelFiltros } from '@/components/ui/painel-filtros';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,10 @@ export interface Coluna<T> {
   ordenavel?: boolean;
   /** valor usado para ordenação/filtro quando `render` devolve JSX (default: row[key]) */
   valor?: (row: T) => string | number | null | undefined;
+  /** Campos na segunda linha da mesma coluna, cada um com a sua ordem e o seu funil. Some o que repete a linha de cima. */
+  abaixo?: Coluna<T>[];
+  /** Fica parada quando a tabela corre para o lado, a esta distância da esquerda (px) */
+  fixa?: number;
 }
 
 interface DataTableProps<T> {
@@ -41,8 +45,11 @@ interface DataTableProps<T> {
   faixa?: ReactNode;
   /** Avisa as linhas que sobram depois da pesquisa, dos funis e da ordem, para totais e exportação baterem com a tela */
   aoFiltrar?: (linhas: T[]) => void;
-  /** Caixa de marcar em cada linha e no cabeçalho, que marca só o que a pesquisa e os filtros deixaram na lista */
+  /** Caixa de marcar em cada linha e no cabeçalho, que marca só o que a pesquisa e os filtros deixaram na lista. Sem
+   *  `onRowClick`, clicar na linha também marca. */
   marcacao?: Marcacao<T>;
+  /** Campos que o cartão do celular mostra antes de "Ver tudo", nesta ordem */
+  principais?: string[];
 }
 
 export interface Marcacao<T> {
@@ -89,6 +96,7 @@ export function DataTable<T extends Record<string, any>>({
   faixa,
   marcacao,
   aoFiltrar,
+  principais,
 }: DataTableProps<T>) {
   const [filtro, setFiltro] = useState('');
   const [pagina, setPagina] = useState(0);
@@ -101,21 +109,24 @@ export function DataTable<T extends Record<string, any>>({
   const topo = useTopo(caixa);
 
   const valorDe = (row: T, c: Coluna<T>): string => texto(c.valor ? c.valor(row) : row[c.key]);
+  // pesquisa, funil e ordem valem para cada campo, também os da segunda linha
+  const campos = useMemo(() => colunas.flatMap((c) => [c, ...(c.abaixo ?? [])]), [colunas]);
+  const dupla = campos.length > colunas.length;
 
   const filtrados = useMemo(() => {
     let resultado = dados;
     if (filtro.trim()) {
       const f = filtro.toLowerCase();
-      resultado = resultado.filter((r) => colunas.some((c) => valorDe(r, c).toLowerCase().includes(f)));
+      resultado = resultado.filter((r) => campos.some((c) => valorDe(r, c).toLowerCase().includes(f)));
     }
     for (const [key, selecionados] of Object.entries(colFiltros)) {
       if (!selecionados || selecionados.size === 0) continue;
-      const col = colunas.find((c) => c.key === key);
+      const col = campos.find((c) => c.key === key);
       if (!col) continue;
       resultado = resultado.filter((r) => selecionados.has(valorDe(r, col)));
     }
     if (ordem) {
-      const col = colunas.find((c) => c.key === ordem.key);
+      const col = campos.find((c) => c.key === ordem.key);
       resultado = [...resultado].sort((a, b) => {
         const va = col?.valor ? col.valor(a) : a[ordem.key];
         const vb = col?.valor ? col.valor(b) : b[ordem.key];
@@ -130,7 +141,7 @@ export function DataTable<T extends Record<string, any>>({
       });
     }
     return resultado;
-  }, [dados, filtro, ordem, colunas, colFiltros]);
+  }, [dados, filtro, ordem, campos, colFiltros]);
 
   // só avisa quando as linhas mudam de fato: as colunas são refeitas a cada desenho da página
   const avisadas = useRef<T[] | null>(null);
@@ -211,7 +222,64 @@ export function DataTable<T extends Record<string, any>>({
     </div>
   );
 
-  const colunaFiltro = popover ? colunas.find((c) => c.key === popover.key) : undefined;
+  /** Nome da coluna, que ordena, e o funil dela */
+  const tituloDe = (c: Coluna<T>) => {
+    const filtroAtivo = (colFiltros[c.key]?.size ?? 0) > 0;
+    const ativa = ordem?.key === c.key;
+    return (
+      <span className={cn('items-center', dupla ? 'flex gap-0.5' : 'inline-flex gap-1')}>
+        {c.ordenavel !== false ? (
+          <button
+            type="button"
+            className={cn('inline-flex items-center gap-1 uppercase transition-colors hover:text-foreground', dupla ? 'tracking-[0.04em]' : 'tracking-[0.08em]', ativa && 'text-foreground')}
+            onClick={() => alternaOrdem(c.key)}
+          >
+            {c.titulo.replace(/_/g, ' ')}
+            {ativa && (ordem.dir === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+          </button>
+        ) : (
+          c.titulo
+        )}
+        {autofiltro && !especial(c) && (
+          <button
+            type="button"
+            title="Filtrar"
+            aria-label={`Filtrar ${c.titulo}`}
+            className={cn('rounded p-0.5 transition-colors hover:bg-accent hover:text-foreground', filtroAtivo ? 'text-foreground' : 'text-border-forte')}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setPopover(popover?.key === c.key ? null : { key: c.key, x: Math.max(8, Math.min(r.left, window.innerWidth - 264)), y: r.bottom + 6 });
+            }}
+          >
+            <Filter className={dupla ? 'h-2.5 w-2.5' : 'h-3 w-3'} fill={filtroAtivo ? 'currentColor' : 'none'} />
+          </button>
+        )}
+      </span>
+    );
+  };
+
+  /** Campo principal em cima e os de apoio embaixo, apagados */
+  const celulaDupla = (row: T, c: Coluna<T>) => {
+    const mostrar = (x: Coluna<T>) => (x.render ? x.render(row) : texto(row[x.key]));
+    const dica = (partes: ReactNode[]) => (partes.every((p) => typeof p === 'string') ? partes.join(' · ') : undefined);
+    const vazia = valorDe(row, c) === '';
+    const acima = mostrar(c);
+    const abaixo = (c.abaixo ?? []).filter((a) => valorDe(row, a) !== '' && valorDe(row, a) !== valorDe(row, c)).map((a) => ({ key: a.key, conteudo: mostrar(a) }));
+    return (
+      <>
+        <span className="block truncate leading-[18px]" title={vazia ? undefined : dica([acima])}>{vazia ? <span className="font-normal text-subtle">—</span> : acima}</span>
+        {abaixo.length > 0 && (
+          <span className="block truncate text-[12px] font-normal leading-4 text-muted-foreground" title={dica(abaixo.map((a) => a.conteudo))}>
+            {abaixo.map((a, i) => (
+              <Fragment key={a.key}>{i > 0 && ' · '}{a.conteudo}</Fragment>
+            ))}
+          </span>
+        )}
+      </>
+    );
+  };
+
+  const colunaFiltro = popover ? campos.find((c) => c.key === popover.key) : undefined;
 
   return (
     <div className="space-y-3">
@@ -243,10 +311,11 @@ export function DataTable<T extends Record<string, any>>({
                   <LinhaCelular
                     key={rowKey(row)}
                     row={row}
-                    colunas={colunas}
+                    colunas={campos}
+                    principais={principais}
                     caixa={caixaDe(row)}
                     aoAbrir={
-                      marcacao
+                      marcacao && !onRowClick
                         ? marcacao.podeMarcar(row)
                           ? () => alternaMarca(row)
                           : undefined
@@ -264,43 +333,22 @@ export function DataTable<T extends Record<string, any>>({
                 <tr>
                   {marcacao && <th className="h-10 w-10 px-3 pl-4 text-left align-middle">{caixaTodas}</th>}
                   {colunas.map((c) => {
-                    const filtroAtivo = (colFiltros[c.key]?.size ?? 0) > 0;
-                    const ordenavel = c.ordenavel !== false;
-                    const ativa = ordem?.key === c.key;
+                    const ordenada = ordem && [c, ...(c.abaixo ?? [])].some((x) => x.key === ordem.key);
                     return (
                       <th
                         key={c.key}
-                        aria-sort={ativa ? (ordem.dir === 'asc' ? 'ascending' : 'descending') : undefined}
-                        className={cn('rotulo h-10 whitespace-nowrap px-3 align-middle first:pl-4 last:pr-4', numericas.has(c.key) ? 'text-right' : 'text-left', c.className)}
+                        aria-sort={ordenada ? (ordem.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                        style={{ left: c.fixa }}
+                        className={cn(
+                          'rotulo h-10 whitespace-nowrap px-3 align-middle first:pl-4 last:pr-4',
+                          dupla && 'px-2 py-1',
+                          numericas.has(c.key) ? 'text-right [&>span]:justify-end' : 'text-left',
+                          c.fixa !== undefined && 'sticky z-10 bg-card shadow-[inset_0_-1px_0_rgb(var(--border))]',
+                          c.className,
+                        )}
                       >
-                        <span className="inline-flex items-center gap-1">
-                          {ordenavel ? (
-                            <button
-                              type="button"
-                              className={cn('inline-flex items-center gap-1 uppercase tracking-[0.08em] transition-colors hover:text-foreground', ativa && 'text-foreground')}
-                              onClick={() => alternaOrdem(c.key)}
-                            >
-                              {c.titulo.replace(/_/g, ' ')}
-                              {ativa && (ordem.dir === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
-                            </button>
-                          ) : (
-                            c.titulo
-                          )}
-                          {autofiltro && !especial(c) && (
-                            <button
-                              type="button"
-                              title="Filtrar"
-                              aria-label={`Filtrar ${c.titulo}`}
-                              className={cn('rounded p-0.5 transition-colors hover:bg-accent hover:text-foreground', filtroAtivo ? 'text-foreground' : 'text-border-forte')}
-                              onClick={(e) => {
-                                const r = e.currentTarget.getBoundingClientRect();
-                                setPopover(popover?.key === c.key ? null : { key: c.key, x: Math.max(8, Math.min(r.left, window.innerWidth - 264)), y: r.bottom + 6 });
-                              }}
-                            >
-                              <Filter className="h-3 w-3" fill={filtroAtivo ? 'currentColor' : 'none'} />
-                            </button>
-                          )}
-                        </span>
+                        {tituloDe(c)}
+                        {dupla && <span className="flex h-4 items-center gap-2 font-medium">{c.abaixo?.map((a) => <Fragment key={a.key}>{tituloDe(a)}</Fragment>)}</span>}
                       </th>
                     );
                   })}
@@ -314,7 +362,7 @@ export function DataTable<T extends Record<string, any>>({
                         {marcacao && <td />}
                         {colunas.map((c) => (
                           <td key={c.key} className="px-3 py-2.5 first:pl-4 last:pr-4">
-                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className={cn('w-full', dupla ? 'h-7' : 'h-4')} />
                           </td>
                         ))}
                       </tr>
@@ -326,20 +374,28 @@ export function DataTable<T extends Record<string, any>>({
                         <tr
                           key={k}
                           className={cn(
-                            'select-none border-b transition-colors last:border-0',
+                            'group/linha select-none border-b transition-colors last:border-0',
                             marcada ? 'bg-info-soft' : 'hover:bg-muted',
                             (onRowClick || onRowDoubleClick || marcacao?.podeMarcar(row)) && 'cursor-pointer',
                           )}
-                          onClick={(e) => (marcacao ? alternaMarca(row) : onRowClick?.(row, e, visiveis))}
+                          onClick={(e) => (marcacao && !onRowClick ? alternaMarca(row) : onRowClick?.(row, e, visiveis))}
                           onDoubleClick={() => onRowDoubleClick?.(row)}
                         >
                           {marcacao && <td className="px-3 py-2 pl-4">{caixaDe(row)}</td>}
                           {colunas.map((c) => (
                             <td
                               key={c.key}
-                              className={cn('max-w-[320px] truncate whitespace-nowrap px-3 py-2 first:pl-4 last:pr-4', numericas.has(c.key) && 'text-right', c.className)}
+                              style={{ left: c.fixa }}
+                              className={cn(
+                                'max-w-[320px] truncate whitespace-nowrap px-3 py-2 first:pl-4 last:pr-4',
+                                dupla && 'px-2 py-1.5 align-top',
+                                numericas.has(c.key) && 'text-right',
+                                c.fixa !== undefined && 'sticky z-[1] shadow-[inset_0_-1px_0_rgb(var(--border))] transition-colors',
+                                c.fixa !== undefined && (marcada ? 'bg-info-soft' : 'bg-card group-hover/linha:bg-muted'),
+                                c.className,
+                              )}
                             >
-                              {c.render ? c.render(row) : texto(row[c.key])}
+                              {dupla && !especial(c) ? celulaDupla(row, c) : c.render ? c.render(row) : texto(row[c.key])}
                             </td>
                           ))}
                         </tr>
@@ -399,11 +455,13 @@ export function DataTable<T extends Record<string, any>>({
 }
 
 /** Linha no celular: as duas primeiras colunas no alto, seis em duas colunas e o resto em "Ver tudo". Toque abre a edição. */
-function LinhaCelular<T extends Record<string, any>>({ row, colunas, caixa, aoAbrir }: { row: T; colunas: Coluna<T>[]; caixa?: ReactNode; aoAbrir?: (e: React.MouseEvent) => void }) {
+function LinhaCelular<T extends Record<string, any>>({ row, colunas, principais, caixa, aoAbrir }: { row: T; colunas: Coluna<T>[]; principais?: string[]; caixa?: ReactNode; aoAbrir?: (e: React.MouseEvent) => void }) {
   const [tudo, setTudo] = useState(false);
   const foto = colunas.find((c) => c.key === '__foto');
   const acoes = colunas.find((c) => c.key === '__acoes');
-  const [titulo, destaque, ...demais] = colunas.filter((c) => !especial(c));
+  const [titulo, destaque, ...outras] = colunas.filter((c) => !especial(c));
+  const primeiras = (principais ?? []).flatMap((k) => outras.find((c) => c.key === k) ?? []);
+  const demais = [...primeiras, ...outras.filter((c) => !primeiras.includes(c))];
   const valor = (c: Coluna<T>) => {
     const v = c.render ? c.render(row) : texto(row[c.key]);
     return v === '' || v == null ? '—' : v;
@@ -468,8 +526,11 @@ function PopoverFiltro({
   // seleção local: começa com o filtro atual, ou tudo marcado se não há filtro
   const [sel, setSel] = useState<Set<string>>(() => new Set(selecionados ?? ordenados));
 
-  const visiveis = ordenados.filter((v) => v.toLowerCase().includes(busca.toLowerCase()));
-  const rotulo = (v: string) => (v === '' ? '(vazio)' : v);
+  const rotulo = (v: string) => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return formatDate(v);
+    return /^\d{4}-\d{2}$/.test(v) ? formatMes(v.replace('-', '')) : v || '(vazio)';
+  };
+  const visiveis = ordenados.filter((v) => rotulo(v).toLowerCase().includes(busca.toLowerCase()));
 
   return (
     <>
