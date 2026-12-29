@@ -28,6 +28,7 @@ import { campoParaColuna, renderizador } from './colunas';
 import { CadastroMassa } from './CadastroMassa';
 import { EdicaoCompra } from './EdicaoCompra';
 import { EdicaoMassaCampo } from './EdicaoMassaCampo';
+import type { FotoGuardada } from '@/lib/fotos';
 import { Miniatura } from './FotoProduto';
 import { useExcluirCompras } from './useExcluirCompras';
 
@@ -204,17 +205,17 @@ export default function ListaCompras() {
 
   const opcoesGriffe = useMemo(() => opcoesRapidas('dc_griffe', 'fGriffe'), [baseFiltrada, fMaterialPai, fProcesso, fPedidoSap, fPINum]);
 
-  // Miniaturas: mapa ref fornecedor (ou material pai) -> arquivo da foto, carregado uma vez
+  // Miniaturas: mapa ref fornecedor (ou material pai) -> foto do depósito, carregado uma vez. A da extranet vem antes dela
   const { data: mapaFotos } = useQuery({
     queryKey: ['fotos_produto_mapa'],
     staleTime: 5 * 60_000,
     queryFn: async () => {
       const { count } = await supabase.from('fotos_produto').select('cd_ref_fornecedor', { count: 'exact', head: true });
-      const linhas = await fetchPaginasParalelo<{ cd_ref_fornecedor: string; url: string }>(
-        (i, f) => supabase.from('fotos_produto').select('cd_ref_fornecedor, url').order('cd_ref_fornecedor').range(i, f),
+      const linhas = await fetchPaginasParalelo<{ cd_ref_fornecedor: string; url: string; atualizado_por: string | null }>(
+        (i, f) => supabase.from('fotos_produto').select('cd_ref_fornecedor, url, atualizado_por').order('cd_ref_fornecedor').range(i, f),
         count ?? 0,
       );
-      return new Map(linhas.map((l) => [l.cd_ref_fornecedor, l.url]));
+      return new Map<string, FotoGuardada>(linhas.map((l) => [l.cd_ref_fornecedor, { url: l.url, enviada: !!l.atualizado_por }]));
     },
   });
 
@@ -239,7 +240,7 @@ export default function ListaCompras() {
       key: '__foto',
       titulo: 'Foto',
       ordenavel: false,
-      render: (row) => <Miniatura arquivo={mapaFotos?.get(row.cd_material_fornecedor ?? '') ?? mapaFotos?.get(row.cd_material_pai ?? '')} />,
+      render: (row) => <Miniatura materialPai={row.cd_material_pai} guardada={mapaFotos?.get(row.cd_material_fornecedor ?? '') ?? mapaFotos?.get(row.cd_material_pai ?? '')} />,
     };
     const colUltAlteracao: Coluna<CompraLista> = {
       key: 'ult_alteracao_em',

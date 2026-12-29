@@ -3,7 +3,7 @@
  * (Followup_Fornecedor_Mascara.xlsb):
  *  - Aba Orders: A–L dados do SysPlan (bloqueados), M–P preenchidos pelo fornecedor
  *    (M com lista suspensa), Q–Z avaliação Chilli Beans (fórmulas; R lista suspensa)
- *  - Aba DePara: dicionários de status/avaliação/modal usados por fórmulas e listas
+ *  - Aba DePara, oculta: dicionários de status/avaliação/modal usados por fórmulas e listas
  *  - Planilha protegida com senha Plan8 (só células liberadas são editáveis)
  */
 
@@ -72,15 +72,17 @@ export async function gerarArquivoFollowup(linhas: LinhaFollowExport[]): Promise
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
 
-  // ---------- Aba DePara ----------
-  const wsDe = wb.addWorksheet('DePara');
+  // ---------- Aba Orders ----------
+  // vem antes da DePara: a primeira aba é a que abre
+  const ws = wb.addWorksheet('Orders', { views: [{ state: 'frozen', ySplit: 1 }] });
+
+  // ---------- Aba DePara, oculta: só alimenta as listas e as fórmulas ----------
+  const wsDe = wb.addWorksheet('DePara', { state: 'hidden' });
   DEPARA.forEach((row) => wsDe.addRow(row));
   wsDe.getRow(1).font = { bold: true };
   [18, 34, 4, 52, 6, 16].forEach((w, i) => (wsDe.getColumn(i + 1).width = w));
   await wsDe.protect(SENHA, { selectLockedCells: true });
 
-  // ---------- Aba Orders ----------
-  const ws = wb.addWorksheet('Orders', { views: [{ state: 'frozen', ySplit: 1 }] });
   ws.addRow(CABECALHO);
   const header = ws.getRow(1);
   header.font = { bold: true, color: { argb: 'FFFFFFFF' } };

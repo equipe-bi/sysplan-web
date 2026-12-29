@@ -3,38 +3,65 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ImageOff, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
-import { buscarFotoProduto, linkFoto, salvarFotoProduto } from '@/lib/fotos';
+import { useAuth } from '@/context/AuthContext';
+import { buscarFotoProduto, daExtranet, fotoFalhou, melhorFoto, salvarFotoProduto, type FotoGuardada } from '@/lib/fotos';
 import { comprimirImagem, salvarCopiaLocal } from '@/lib/imagem';
 import { Button } from '@/components/ui/button';
 import { confirmar } from '@/components/ui/confirm';
 import { cn } from '@/lib/utils';
 
-/**
- * Foto do produto por referência do fornecedor ou, sem ela, do material pai (depósito sysplan-fotos do Napalma, ligado
- * por fotos_produto).
- */
+/** Link da melhor foto (extranet e, sem ela, depósito do Napalma). undefined = procurando; null = não tem */
+function useMelhorFoto(materialPai: string | null | undefined, guardada: FotoGuardada | null | undefined, tamanho: 'foto' | 'mini') {
+  const chave = `${materialPai ?? ''}|${guardada?.url ?? ''}`;
+  const [achada, setAchada] = useState<{ chave: string; url: string | null } | null>(null);
+  const [tentativa, setTentativa] = useState(0);
+  const enviada = guardada?.enviada;
+  useEffect(() => {
+    let vale = true;
+    melhorFoto(materialPai, guardada, tamanho).then((url) => vale && setAchada({ chave, url }));
+    return () => {
+      vale = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave, enviada, tamanho, tentativa]);
+  // de outra linha não serve: até achar a desta, nada de foto trocada
+  const url = achada?.chave === chave ? achada.url : undefined;
+  const falhou = () => {
+    if (!url) return;
+    fotoFalhou(url);
+    setTentativa((t) => t + 1);
+  };
+  return { url, falhou };
+}
+
+/** Foto do produto por referência do fornecedor e material pai */
 export function useFotoProduto(refFornecedor: string | null, materialPai: string | null = null) {
-  return useQuery({
+  const { data: guardada, isLoading } = useQuery({
     queryKey: ['foto_produto', refFornecedor, materialPai],
     enabled: !!refFornecedor || !!materialPai,
     staleTime: 5 * 60_000,
     queryFn: () => buscarFotoProduto(refFornecedor, materialPai).catch(() => null),
   });
+  const { url, falhou } = useMelhorFoto(isLoading ? null : materialPai, guardada, 'foto');
+  return { url: isLoading ? undefined : url, falhou, propria: !!guardada?.propria && !!url && !daExtranet(url) };
 }
 
-/** Miniatura das listas; o link só é pedido quando a linha aparece */
-export function Miniatura({ arquivo }: { arquivo: string | null | undefined }) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    let vale = true;
-    setUrl(null);
-    if (arquivo) linkFoto(arquivo, 'mini').then((l) => vale && setUrl(l));
-    return () => {
-      vale = false;
-    };
-  }, [arquivo]);
+/** Óculos na extranet vem quadrado, com muita margem branca: preenche a caixa pela largura */
+const comMargem = (img: HTMLImageElement) => img.naturalWidth === img.naturalHeight && daExtranet(img.src) && /\/(OC|LV|ML)\./.test(img.src);
+
+/** Miniatura das listas */
+export function Miniatura({ materialPai, guardada }: { materialPai: string | null | undefined; guardada: FotoGuardada | undefined }) {
+  const { url, falhou } = useMelhorFoto(materialPai, guardada, 'mini');
   return url ? (
-    <img src={url} alt="" loading="lazy" className="h-10 w-14 rounded border bg-white object-contain" onError={() => setUrl(null)} />
+    <img
+      key={url}
+      src={url}
+      alt=""
+      loading="lazy"
+      className="h-10 w-14 rounded border bg-white object-contain"
+      onLoad={(e) => comMargem(e.currentTarget) && e.currentTarget.classList.replace('object-contain', 'object-cover')}
+      onError={falhou}
+    />
   ) : (
     <div className="h-10 w-14 rounded border border-dashed opacity-30" />
   );
@@ -42,30 +69,33 @@ export function Miniatura({ arquivo }: { arquivo: string | null | undefined }) {
 
 export function Imagem({
   url,
+  aoFalhar,
   refFornecedor,
   altura,
   preencher = false,
   className,
 }: {
+  /** undefined = ainda procurando */
   url: string | null | undefined;
+  aoFalhar?: () => void;
   refFornecedor: string;
   altura: number;
   /** ocupa toda a altura da coluna, com `altura` de mínimo; a janela não pula quando a foto chega */
   preencher?: boolean;
   className?: string;
 }) {
-  const [erro, setErro] = useState(false);
-  // sem isto, um erro de imagem anterior "trava" o componente e as fotos
-  // seguintes não aparecem (o estado de erro não era limpo ao trocar de linha)
-  useEffect(() => setErro(false), [url]);
-  if (!url || erro) {
+  if (!url) {
     return (
       <div
         className={cn('flex w-full flex-col items-center justify-center gap-1 rounded-xl border text-subtle', className)}
         style={preencher ? { height: '100%', minHeight: altura } : { height: altura }}
       >
-        <ImageOff className="h-5 w-5" />
-        <span className="text-[12px]">Sem foto</span>
+        {url === null && (
+          <>
+            <ImageOff className="h-5 w-5" />
+            <span className="text-[12px]">Sem foto</span>
+          </>
+        )}
       </div>
     );
   }
@@ -76,7 +106,7 @@ export function Imagem({
       alt={refFornecedor}
       className={cn('w-full rounded-xl border bg-white object-contain', preencher && 'absolute inset-0 h-full', className)}
       style={preencher ? undefined : { maxHeight: altura }}
-      onError={() => setErro(true)}
+      onError={aoFalhar}
     />
   );
   return preencher ? <div className="relative h-full" style={{ minHeight: altura }}>{imagem}</div> : imagem;
@@ -102,8 +132,9 @@ export function FotoInline({
   /** Notifica o pai do arquivo pendente (ou null quando limpo) */
   onPendenteChange?: (file: File | null) => void;
 }) {
-  const { data: foto } = useFotoProduto(refFornecedor, materialPai);
-  const url = foto?.link;
+  const { usuario } = useAuth();
+  const { url: achada, falhou, propria } = useFotoProduto(refFornecedor, materialPai);
+  const url = refFornecedor || materialPai ? achada : null;
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [enviando, setEnviando] = useState(false);
@@ -134,7 +165,7 @@ export function FotoInline({
     try {
       const comprimida = await comprimirImagem(file, 300 * 1024);
       const gravou = await salvarCopiaLocal(`${refFornecedor}.jpg`, comprimida).catch(() => false);
-      await salvarFotoProduto(refFornecedor, comprimida);
+      await salvarFotoProduto(refFornecedor, comprimida, usuario?.id);
       const kb = Math.round(comprimida.size / 1024);
       toast.success(`Foto salva (${kb} KB) no banco de imagens${gravou ? ' e cópia local gravada' : ''}.`);
       qc.invalidateQueries({ queryKey: ['foto_produto', refFornecedor] });
@@ -192,7 +223,7 @@ export function FotoInline({
   return (
     <div className={cn(preencher ? 'flex h-full flex-col gap-1' : 'space-y-1')}>
       <div className={cn(preencher && 'flex-1')}>
-        <Imagem url={previewPendente ?? url} refFornecedor={refFornecedor ?? ''} altura={altura} preencher={preencher} />
+        <Imagem url={previewPendente ?? url} aoFalhar={falhou} refFornecedor={refFornecedor ?? ''} altura={altura} preencher={preencher} />
       </div>
       {pendente && (
         <p className="text-center text-[12px] font-medium">Foto será enviada ao salvar</p>
@@ -209,8 +240,8 @@ export function FotoInline({
           >
             <Upload className="h-3 w-3" /> {temFoto ? 'Substituir' : 'Incluir foto'}
           </Button>
-          {/* a foto do material serve a outras compras: aqui só se troca, não se exclui */}
-          {(pendente || (url && foto?.propria)) && (
+          {/* a da extranet e a do material servem a outras compras: aqui só se troca, não se exclui */}
+          {(pendente || propria) && (
             <Button
               variant="outline"
               size="sm"
@@ -241,11 +272,11 @@ export function FotoInline({
 
 /** Miniatura para o cabeçalho da lista (linha selecionada) */
 export function FotoCabecalho({ refFornecedor }: { refFornecedor: string | null }) {
-  const { data: foto } = useFotoProduto(refFornecedor);
+  const { url, falhou } = useFotoProduto(refFornecedor);
   if (!refFornecedor) return null;
   return (
     <div className="flex items-center gap-2 rounded-xl border bg-card px-2 py-1 shadow-card">
-      <Imagem url={foto?.link} refFornecedor={refFornecedor} altura={56} className="w-20" />
+      <Imagem url={url} aoFalhar={falhou} refFornecedor={refFornecedor} altura={56} className="w-20" />
       <span className="max-w-28 truncate text-xs text-muted-foreground" title={refFornecedor}>
         {refFornecedor}
       </span>

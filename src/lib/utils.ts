@@ -54,6 +54,7 @@ export function formatMes(anoMes: number | string): string {
   return `${nomes[Number(s.slice(4)) - 1] ?? s}/${s.slice(0, 4)}`;
 }
 
+/** Dia de hoje no fuso de quem usa (em UTC, depois das 21h já seria amanhã) */
 export function hojeISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  return new Date().toLocaleDateString('sv-SE');
 }

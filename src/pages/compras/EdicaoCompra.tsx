@@ -37,7 +37,7 @@ export function EdicaoCompra({
   somenteLeitura?: boolean;
   onFechar: (salvou: boolean) => void;
 }) {
-  const { registraLog } = useAuth();
+  const { usuario, registraLog } = useAuth();
   const qc = useQueryClient();
   const [form, setForm] = useState<Partial<Compra>>(VAZIA);
   const [salvando, setSalvando] = useState(false);
@@ -216,7 +216,7 @@ export function EdicaoCompra({
     // Envia a foto (comprimida) ao depósito do Napalma e grava a cópia local na pasta escolhida
     if (fotoBlob && ref) {
       try {
-        await salvarFotoProduto(ref, fotoBlob);
+        await salvarFotoProduto(ref, fotoBlob, usuario?.id);
         await gravarArquivoLocal(dirHandle, `${ref}.jpg`, fotoBlob);
         qc.invalidateQueries({ queryKey: ['foto_produto', ref] });
         qc.invalidateQueries({ queryKey: ['fotos_produto_mapa'] });

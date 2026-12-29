@@ -14,13 +14,23 @@ const STATUS: [status: string, nome: string, fase: Fase][] = [
   ['Aguardando Embarque - Fora FUP', 'Aguardando embarque, fora do FUP', 'Embarque'],
   ['LE - AG. EMBARQUE', 'Aguardando embarque', 'Embarque'],
   ['EM - EMBARCADO', 'Embarcado', 'Embarque'],
+  ['Embarcado - Fora FUP', 'Embarcado, fora do FUP', 'Embarque'],
   ['AD - AG REGISTRO', 'Aguardando registro', 'Aduana'],
   ['ET-ENTREPOSTADO', 'Entrepostado', 'Aduana'],
   ['DS - DESEMBARAÇO', 'Desembaraço', 'Aduana'],
+  ['MR - RECEBIMENTO', 'Recebimento', 'Encerrado'],
+  ['EC - ENCERRAMENTO CONTÁBIL', 'Encerramento contábil', 'Encerrado'],
   ['EN-ENCERRADO', 'Encerrado', 'Encerrado'],
 ];
 
-const conhecido = (status: string) => STATUS.findIndex(([s]) => s === status);
+/** 'LE - AG. EMBARQUE' -> 'LE'. O SAP muda a grafia do status de tempos em tempos; o código do começo não muda. */
+const codigo = (status: string) => status.match(/^([A-Z]{2}) ?-/)?.[1];
+
+const conhecido = (status: string) => {
+  const igual = STATUS.findIndex(([s]) => s === status);
+  const cod = codigo(status);
+  return igual >= 0 || !cod ? igual : STATUS.findIndex(([s]) => codigo(s) === cod);
+};
 
 export interface EtapaImportacao {
   nome: string;

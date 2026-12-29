@@ -22,7 +22,7 @@ export interface Etapa {
 }
 
 const DIA = 86_400_000;
-const diasEntre = (de: string, ate: string) => Math.round((Date.parse(ate.slice(0, 10)) - Date.parse(de.slice(0, 10))) / DIA);
+export const diasEntre = (de: string, ate: string) => Math.round((Date.parse(ate.slice(0, 10)) - Date.parse(de.slice(0, 10))) / DIA);
 const emDias = (n: number) => `${Math.abs(n).toLocaleString('pt-BR')} ${Math.abs(n) === 1 ? 'dia' : 'dias'}`;
 
 /**

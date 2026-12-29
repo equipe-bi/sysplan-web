@@ -1,4 +1,5 @@
 import { Skeleton } from '@/components/ui/misc';
+import type { ResumoStatus } from '@/lib/controle-importacao';
 import { FASES, type Fase } from '@/lib/etapas-importacao';
 import { cn, formatNumber, formatPercent } from '@/lib/utils';
 
@@ -9,33 +10,22 @@ export const COR_FASE: Record<Fase, { cheia: string; suave: string }> = {
   Encerrado: { cheia: 'bg-pos', suave: 'bg-pos-soft text-pos' },
 };
 
-export interface ResumoStatus {
-  status: string;
-  nome: string;
-  fase: Fase;
-  pecas: number;
-  compras: number;
-}
-
 const compras = (n: number) => `${formatNumber(n, 0)} ${n === 1 ? 'compra' : 'compras'}`;
 
 /**
  * Onde estão as peças do período: total, barra proporcional e as quatro fases com os status de cada uma. Clicar em uma
- * fase ou em um status filtra a lista de baixo; clicar de novo volta a mostrar tudo.
+ * fase ou em um status abre as compras dela na aba Base.
  */
-export function QuadroEtapas({ resumo, periodo, escolha, aoEscolher, carregando }: {
+export function QuadroEtapas({ resumo, periodo, aoEscolher, carregando }: {
   resumo: ResumoStatus[];
   periodo: string;
-  /** nome da fase ou o status */
-  escolha: string | null;
-  aoEscolher: (escolha: string | null) => void;
+  /** recebe o nome da fase ou o status */
+  aoEscolher: (escolha: string) => void;
   carregando: boolean;
 }) {
   const somar = (l: ResumoStatus[], campo: 'pecas' | 'compras') => l.reduce((t, s) => t + s[campo], 0);
   const total = somar(resumo, 'pecas');
   const parte = (n: number) => (total ? formatPercent(n / total) : '—');
-  const apagado = (s: ResumoStatus) => !!escolha && escolha !== s.fase && escolha !== s.status;
-  const alternar = (valor: string) => aoEscolher(escolha === valor ? null : valor);
 
   return (
     <section className="grid gap-3 lg:grid-cols-[216px_minmax(0,1fr)]" aria-label="Situação das importações">
@@ -61,7 +51,7 @@ export function QuadroEtapas({ resumo, periodo, escolha, aoEscolher, carregando 
             <span
               key={s.status}
               title={`${s.nome}: ${formatNumber(s.pecas, 0)} peças, ${parte(s.pecas)}`}
-              className={cn('min-w-[3px] transition-opacity', COR_FASE[s.fase].cheia, apagado(s) && 'opacity-25')}
+              className={cn('min-w-[3px]', COR_FASE[s.fase].cheia)}
               style={{ flexGrow: s.pecas, flexBasis: 0 }}
             />
           ))}
@@ -76,9 +66,8 @@ export function QuadroEtapas({ resumo, periodo, escolha, aoEscolher, carregando 
                 <button
                   type="button"
                   disabled={!itens.length}
-                  aria-pressed={escolha === fase}
-                  onClick={() => alternar(fase)}
-                  className={cn('w-full rounded-lg px-2 py-1 text-left transition-colors', escolha === fase ? COR_FASE[fase].suave : 'enabled:hover:bg-muted')}
+                  onClick={() => aoEscolher(fase)}
+                  className="w-full rounded-lg px-2 py-1 text-left transition-colors enabled:hover:bg-muted"
                 >
                   <span className="flex items-center gap-1.5">
                     <span className={cn('h-2 w-2 shrink-0 rounded-full', COR_FASE[fase].cheia)} />
@@ -97,15 +86,11 @@ export function QuadroEtapas({ resumo, periodo, escolha, aoEscolher, carregando 
                       <li key={s.status}>
                         <button
                           type="button"
-                          aria-pressed={escolha === s.status}
                           title={`${s.nome}: ${compras(s.compras)}, ${parte(s.pecas)} das peças`}
-                          onClick={() => alternar(s.status)}
-                          className={cn(
-                            'flex w-full items-baseline justify-between gap-2 rounded-lg px-2 py-1 text-left text-[12.5px] transition-colors max-sm:flex-col max-sm:gap-0',
-                            escolha === s.status ? COR_FASE[fase].suave : 'hover:bg-muted',
-                          )}
+                          onClick={() => aoEscolher(s.status)}
+                          className="flex w-full items-baseline justify-between gap-2 rounded-lg px-2 py-1 text-left text-[12.5px] transition-colors hover:bg-muted max-sm:flex-col max-sm:gap-0"
                         >
-                          <span className={cn('min-w-0 max-w-full truncate', escolha !== s.status && 'text-muted-foreground')}>{s.nome}</span>
+                          <span className="min-w-0 max-w-full truncate text-muted-foreground">{s.nome}</span>
                           <span className="font-medium tabular">{formatNumber(s.pecas, 0)}</span>
                         </button>
                       </li>

@@ -1,20 +1,25 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, FileDown, RefreshCw } from 'lucide-react';
+import { CalendarDays, FileDown, RefreshCw, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { supabase, fetchAll } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
 import { FiltroLista } from '@/components/ui/filtro';
-import { DataTable, type Coluna } from '@/components/DataTable';
+import { PainelFiltros } from '@/components/ui/painel-filtros';
+import { DataTable } from '@/components/DataTable';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/misc';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/misc';
+import { COLUNAS_BASE, COLUNAS_COMEX, COLUNAS_PRODUTO, chavePedido, montarRelatorio, type LinhaImportacao } from '@/lib/controle-importacao';
+import { gerarControleImportacao } from '@/lib/controle-importacao-excel';
+import { baixarBlob } from '@/lib/followup-excel';
 import { exportarExcel } from '@/lib/exportar';
-import { etapaImportacao } from '@/lib/etapas-importacao';
-import { anoMes, formatDate, formatMes, formatNumber } from '@/lib/utils';
-import { COR_FASE, QuadroEtapas, type ResumoStatus } from './QuadroEtapas';
+import { formatMes, formatNumber, hojeISO } from '@/lib/utils';
+import { ListaPendencias, ResumoImportacao, colunasTela } from './AbasImportacao';
+import { FIM, INICIO, useAnaliseFup } from './useAnaliseFup';
 
-const INICIO = String(anoMes());
-const FIM = String(anoMes(100));
+const COLUNAS_TELA = colunasTela(COLUNAS_BASE);
+const SEM_ENTREGAS = new Map<string, string>();
 const distintos = (linhas: any[], campo: string) =>
   [...new Set(linhas.map((l) => l[campo]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR')) as string[];
 
@@ -26,24 +31,12 @@ export default function ControleImportacao() {
   const [griffe, setGriffe] = useState('');
   const [inicioRec, setInicioRec] = useState(INICIO);
   const [fimRec, setFimRec] = useState(FIM);
+  const [aba, setAba] = useState('resumo');
   const [escolha, setEscolha] = useState<string | null>(null);
+  const [gerando, setGerando] = useState(false);
   const [listaAberta, setListaAberta] = useState(false);
 
-  const { data, isLoading, refetch } = useQuery({
-    queryKey: ['analise_fup'],
-    queryFn: async () =>
-      fetchAll<any>((inicio, fim) =>
-        supabase.from('vw_analise_fup_comex').select('*').order('cd_compra').range(inicio, fim),
-      ),
-  });
-
-  const base = useMemo(
-    () =>
-      (data ?? [])
-        .filter((x) => x.info_usar != null)
-        .map((x) => ({ ...x, etapa: etapaImportacao(x.grupo_status, x.info_usar) })),
-    [data],
-  );
+  const { base, isLoading, refetch } = useAnaliseFup();
   const filtrados = useMemo(
     () =>
       base.filter(
@@ -57,23 +50,30 @@ export default function ControleImportacao() {
     [base, canal, grupo, griffe, inicioRec, fimRec],
   );
 
-  const resumo = useMemo(() => {
-    const mapa = new Map<string, ResumoStatus & { ordem: number }>();
-    for (const r of filtrados) {
-      const status = r.grupo_status ?? 'Sem status';
-      const s = mapa.get(status) ?? { status, ...r.etapa, pecas: 0, compras: 0 };
-      s.pecas += r.nr_quantidade ?? 0;
-      s.compras += 1;
-      mapa.set(status, s);
-    }
-    return [...mapa.values()].sort((x, y) => x.ordem - y.ordem);
-  }, [filtrados]);
+  // o FUP Comex não traz a entrega na origem: a do que ainda vai embarcar vem do acompanhamento do despachante
+  const pedidosAEmbarcar = useMemo(
+    () => [...new Set(base.filter((r) => !r.entrega_calc && !r.embarque_calc && r.cd_pedido_sap).map((r) => r.cd_pedido_sap!))].sort(),
+    [base],
+  );
+  const { data: entregas } = useQuery({
+    queryKey: ['entregas_origem', pedidosAEmbarcar],
+    enabled: pedidosAEmbarcar.length > 0,
+    queryFn: async () => {
+      const linhas = await fetchAll<any>((inicio, fim) =>
+        supabase.from('vw_resumo_fup_despachante').select('cd_pedido_sap, cd_material_pai, dt_entrega_origem')
+          .in('cd_pedido_sap', pedidosAEmbarcar).not('dt_entrega_origem', 'is', null).order('cd_pedido_sap').order('cd_material_pai').range(inicio, fim),
+      );
+      return new Map<string, string>(linhas.map((l) => [chavePedido(l), l.dt_entrega_origem]));
+    },
+  });
+
+  const rel = useMemo(() => montarRelatorio(filtrados, entregas ?? SEM_ENTREGAS, hojeISO()), [filtrados, entregas]);
 
   // a escolha só vale enquanto a fase ou o status existir no que os filtros deixaram
-  const ativa = resumo.some((s) => s.fase === escolha || s.status === escolha) ? escolha : null;
+  const ativo = rel.resumo.find((s) => s.fase === escolha || s.status === escolha);
   const detalhe = useMemo(
-    () => (ativa ? filtrados.filter((r) => r.etapa.fase === ativa || (r.grupo_status ?? 'Sem status') === ativa) : filtrados),
-    [filtrados, ativa],
+    () => (ativo ? filtrados.filter((r) => r.etapa.fase === escolha || (r.grupo_status ?? 'Sem status') === escolha) : filtrados),
+    [filtrados, ativo, escolha],
   );
 
   const meses = useMemo(
@@ -120,78 +120,91 @@ export default function ControleImportacao() {
     setListaAberta(false);
   };
 
-  const exportarRelatorio = () => {
-    exportarExcel(
-      [
-        { key: 'cd_compra', titulo: 'CD' }, { key: 'dc_canal', titulo: 'Canal' },
-        { key: 'dc_grupo', titulo: 'Grupo' }, { key: 'dc_linha', titulo: 'Linha' },
-        { key: 'dc_griffe', titulo: 'Griffe' }, { key: 'cd_material_pai', titulo: 'Material Pai' },
-        { key: 'cd_pedido_sap', titulo: 'Pedido SAP' }, { key: 'nr_quantidade', titulo: 'Qtde' },
-        { key: 'dt_recebimento', titulo: 'Recebimento' }, { key: 'dt_revised_delivery', titulo: 'Revised Delivery' },
-        { key: 'dc_modal', titulo: 'Modal' }, { key: 'processo_calc', titulo: 'Processo' },
-        { key: 'status_calc', titulo: 'Status' }, { key: 'grupo_status', titulo: 'Grupo Status' },
-      ],
-      filtrados,
-      `SysPlan_ControleImportacao_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
-      'Base',
-    );
-    registraLog('Comex - Relatorio - Exportacao');
+  const exportarRelatorio = async () => {
+    setGerando(true);
+    try {
+      const despachante = await fetchAll<any>((inicio, fim) =>
+        supabase.from('acompanhamento_importacoes').select('*').order('dt_recebimento', { ascending: false }).order('id').range(inicio, fim),
+      );
+      const contexto = [
+        `Recebimento: ${periodo.charAt(0).toLowerCase()}${periodo.slice(1)}`,
+        ...([['Canal', canal], ['Grupo', grupo], ['Griffe', griffe]] as const).filter(([, v]) => v).map(([nome, v]) => `${nome}: ${v}`),
+        `Gerado em ${new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`,
+      ].join('  ·  ');
+      baixarBlob(await gerarControleImportacao(rel, despachante, contexto), `SysPlan_ControleImportacao_${hojeISO().replace(/-/g, '')}.xlsx`);
+      registraLog('Comex - Relatorio - Exportacao');
+    } catch (e: any) {
+      toast.error(`Não foi possível gerar o relatório: ${e.message}`);
+    } finally {
+      setGerando(false);
+    }
   };
 
-  const colunas: Coluna<any>[] = [
-    {
-      key: 'etapa',
-      titulo: 'Etapa',
-      valor: (r) => `${r.etapa.nome} ${r.status_calc ?? ''}`,
-      render: (r) => <Badge title={r.status_calc ?? undefined} className={COR_FASE[r.etapa.fase as keyof typeof COR_FASE].suave}>{r.etapa.nome}</Badge>,
-    },
-    { key: 'cd_compra', titulo: 'CD' },
-    { key: 'dc_canal', titulo: 'Canal' },
-    { key: 'dc_grupo', titulo: 'Grupo' },
-    { key: 'dc_linha', titulo: 'Linha' },
-    { key: 'dc_griffe', titulo: 'Griffe' },
-    { key: 'cd_material_pai', titulo: 'Material Pai' },
-    { key: 'cd_pedido_sap', titulo: 'Pedido SAP' },
-    { key: 'nr_quantidade', titulo: 'Qtde', render: (r) => <span className="font-medium">{formatNumber(r.nr_quantidade, 0)}</span> },
-    { key: 'dt_revised_delivery', titulo: 'Delivery', render: (r) => formatDate(r.dt_revised_delivery) },
-    { key: 'dt_recebimento', titulo: 'Recebimento', render: (r) => formatDate(r.dt_recebimento) },
-    { key: 'dc_modal', titulo: 'Modal' },
-    { key: 'processo_calc', titulo: 'Processo' },
-    // o que o fornecedor respondeu; nas outras etapas o status já é a própria etapa
-    { key: 'status_calc', titulo: 'Status fornecedor', valor: (r) => (r.info_usar === 1 ? r.status_calc : ''), render: (r) => (r.info_usar === 1 ? r.status_calc : '') },
-  ];
+  const abrirNaBase = (valor: string) => {
+    setEscolha(valor);
+    setAba('base');
+  };
+
+  const pendencias = [...rel.produto, rel.comex];
 
   return (
     <div className="space-y-4">
       <Cabecalho titulo="Controle de Importação">
         <Acao icone={RefreshCw} rotulo="Atualizar" soIcone onClick={() => refetch()} />
         <Acao icone={CalendarDays} rotulo="Lista de entrega" onClick={() => setListaAberta(true)} />
-        <Acao icone={FileDown} rotulo="Relatório" onClick={exportarRelatorio} />
+        <Acao icone={FileDown} rotulo="Relatório" loading={gerando} disabled={isLoading} onClick={exportarRelatorio} />
       </Cabecalho>
 
-      <DataTable
-        filtros={
-          <>
-            <FiltroLista rotulo="Canal" value={canal} onChange={setCanal} opcoes={distintos(base, 'dc_canal')} />
-            <FiltroLista rotulo="Grupo" value={grupo} onChange={setGrupo} opcoes={distintos(base, 'dc_grupo')} />
-            <FiltroLista rotulo="Griffe" value={griffe} onChange={setGriffe} opcoes={distintos(base, 'dc_griffe')} />
-            <FiltroLista rotulo="Recebimento de" largura={118} value={inicioRec} onChange={setInicioRec} opcoes={meses} />
-            <FiltroLista rotulo="Recebimento até" largura={118} value={fimRec} onChange={setFimRec} opcoes={meses} />
-          </>
-        }
-        filtrosAtivos={[canal, grupo, griffe, ativa].filter(Boolean).length + Number(inicioRec !== INICIO) + Number(fimRec !== FIM)}
-        aoLimparFiltros={() => {
+      <PainelFiltros
+        ativos={[canal, grupo, griffe].filter(Boolean).length + Number(inicioRec !== INICIO) + Number(fimRec !== FIM)}
+        aoLimpar={() => {
           for (const limpar of [setCanal, setGrupo, setGriffe]) limpar('');
-          setEscolha(null);
           setInicioRec(INICIO);
           setFimRec(FIM);
         }}
-        faixa={<QuadroEtapas resumo={resumo} periodo={periodo} escolha={ativa} aoEscolher={setEscolha} carregando={isLoading} />}
-        colunas={colunas}
-        dados={detalhe}
-        carregando={isLoading}
-        rowKey={(r) => r.cd_compra}
-      />
+      >
+        <FiltroLista rotulo="Canal" value={canal} onChange={setCanal} opcoes={distintos(base, 'dc_canal')} />
+        <FiltroLista rotulo="Grupo" value={grupo} onChange={setGrupo} opcoes={distintos(base, 'dc_grupo')} />
+        <FiltroLista rotulo="Griffe" value={griffe} onChange={setGriffe} opcoes={distintos(base, 'dc_griffe')} />
+        <FiltroLista rotulo="Recebimento de" largura={118} value={inicioRec} onChange={setInicioRec} opcoes={meses} />
+        <FiltroLista rotulo="Recebimento até" largura={118} value={fimRec} onChange={setFimRec} opcoes={meses} />
+      </PainelFiltros>
+
+      <Tabs value={aba} onValueChange={setAba}>
+        <TabsList aria-label="Partes do relatório">
+          <TabsTrigger value="resumo">Resumo</TabsTrigger>
+          {pendencias.map((p) => (
+            <TabsTrigger key={p.id} value={p.id}>
+              {p.nome} <span className="text-[12px] text-subtle tabular">{isLoading ? '' : p.linhas.length}</span>
+            </TabsTrigger>
+          ))}
+          <TabsTrigger value="base">Base</TabsTrigger>
+        </TabsList>
+        <TabsContent value="resumo">
+          <ResumoImportacao rel={rel} periodo={periodo} aoEscolher={abrirNaBase} carregando={isLoading} />
+        </TabsContent>
+        {pendencias.map((p) => (
+          <TabsContent key={p.id} value={p.id}>
+            <ListaPendencias aba={p} colunas={p === rel.comex ? COLUNAS_COMEX : COLUNAS_PRODUTO} consolidacao={p === rel.comex ? rel.consolidacao : undefined} carregando={isLoading} />
+          </TabsContent>
+        ))}
+        <TabsContent value="base">
+          <DataTable
+            faixa={
+              ativo && (
+                <button type="button" onClick={() => setEscolha(null)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-[13px] font-medium shadow-card transition-colors hover:bg-muted">
+                  {ativo.fase === escolha ? ativo.fase : ativo.nome} <X className="h-3.5 w-3.5 text-subtle" aria-label="Tirar o filtro" />
+                </button>
+              )
+            }
+            colunas={COLUNAS_TELA}
+            dados={detalhe}
+            carregando={isLoading}
+            rowKey={(r) => r.cd_compra}
+            autofiltro
+          />
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={listaAberta} onOpenChange={setListaAberta}>
         <DialogContent className="max-w-md">
