@@ -3,139 +3,65 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as XLSX from 'xlsx';
 import { FileDown, FileUp, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabase, fetchPaginasParalelo } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { useCombos, useCompradores } from '@/services/combos';
 import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
 import { DataTable, type Coluna } from '@/components/DataTable';
+import { Alternar } from '@/components/ui/alternar';
 import { FiltroLista, FiltroTexto } from '@/components/ui/filtro';
 import { confirmar } from '@/components/ui/confirm';
-import { formatDate } from '@/lib/utils';
+import { cn, formatDate, formatNumber } from '@/lib/utils';
 import { abrirExcelJS, avisarFalhaExcel } from '@/lib/excel';
 import { baixarBlob, gerarArquivoFollowup } from '@/lib/followup-excel';
 import { prepararExportacaoFollow } from '@/lib/followup-regra';
+import {
+  PRAZOS, RESPOSTAS, buscarFollowups, diasEntre, mudancaTexto, pendente, prazoTexto, produtoCurto, respostaTexto, semPi, situacaoDe, ultimaResposta, visualDe,
+  type LinhaFollow, type Modo, type SituacaoFollow,
+} from '@/lib/followup';
+import { Miniatura, useMapaFotos } from '../compras/FotoProduto';
 import { AvaliacaoFollow } from './AvaliacaoFollow';
+import { ResumoFollow } from './ResumoFollow';
 
-type StatusFiltro = '' | 'COM_RESPOSTA' | 'SEM_RESPOSTA';
-
-interface LinhaFollow {
-  cd_follow_forn: number;
-  cd_compra: number;
-  dt_inicio_followup: string | null;
-  dc_fornecedor: string | null;
-  produto: string;
-  cd_pedido_fornecedor: string | null;
-  cd_material_fornecedor: string | null;
-  pedido_sap: string;
-  dc_status_fornecedor: string | null;
-  dt_revised_delivery_original: string | null;
-  dt_revised_delivery_proposta: string | null;
-  dc_avaliacao_comprador: string | null;
-  dc_numero_bl: string | null;
-  dt_novo_recebimento_comprador: string | null;
-  dt_novo_delivery_comprador: string | null;
-  dc_novo_modal_comprador: string | null;
-  dc_grupo: string | null;
-  dc_canal: string | null;
-  dc_griffe: string | null;
-  cd_material_pai: string | null;
-}
+const VAZIO: LinhaFollow[] = [];
+const SEM_FILTRO = { fornecedor: '', canal: '', grupo: '', pi: '', materialPai: '' };
+const COR_PRAZO: Record<string, string> = { vencido: 'text-neg', d30: 'text-warn', d60: 'text-info' };
+const unicos = (valores: (string | undefined)[]) => [...new Set(valores.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+const contem = (valor: string | undefined, busca: string) => !busca || (valor ?? '').toLowerCase().includes(busca.toLowerCase());
 
 export default function FollowupFornecedor() {
   const { usuario, podeEditar, registraLog } = useAuth();
   const editavel = podeEditar('followup_fornecedor');
   const qc = useQueryClient();
-  const { opcoes } = useCombos();
-  const { data: compradores } = useCompradores();
+  const mapaFotos = useMapaFotos();
 
-  const [status, setStatus] = useState<StatusFiltro>('SEM_RESPOSTA');
-  const [fornecedor, setFornecedor] = useState('');
-  const [canal, setCanal] = useState('');
-  const [grupo, setGrupo] = useState('');
-  const [pi, setPi] = useState('');
-  const [materialPai, setMaterialPai] = useState('');
+  const [modo, setModo] = useState<Modo>('aguardando');
+  const [situacao, setSituacao] = useState('');
+  const [filtros, setFiltros] = useState(SEM_FILTRO);
+  const { fornecedor, canal, grupo, pi, materialPai } = filtros;
   const [avaliacao, setAvaliacao] = useState<LinhaFollow | null>(null);
 
-  const { data, isLoading, refetch } = useQuery({
-    queryKey: ['followups', status],
-    staleTime: 60_000,
-    queryFn: async () => {
-      // followup_fornecedor não tem FK para controle_compras (dados legados órfãos),
-      // então o join é feito manualmente em duas consultas
-      const aplicaStatus = (q: any) => {
-        if (status === 'SEM_RESPOSTA') q = q.is('dt_fim_followup', null);
-        if (status === 'COM_RESPOSTA') q = q.not('dt_fim_followup', 'is', null);
-        return q;
-      };
-      const seleciona = (inicio: number, fim: number) =>
-        aplicaStatus(supabase.from('followup_fornecedor').select('*'))
-          .order('cd_follow_forn', { ascending: false })
-          .range(inicio, fim);
-      // limita a 5000 follow-ups mais recentes; páginas em paralelo (mais rápido)
-      const { count } = await aplicaStatus(
-        supabase.from('followup_fornecedor').select('cd_follow_forn', { count: 'exact', head: true }),
-      );
-      let rows = await fetchPaginasParalelo<any>(seleciona, Math.min(count ?? 0, 5000));
-      if (status === 'COM_RESPOSTA') {
-        // mantém apenas o último follow respondido de cada compra
-        const vistos = new Set<number>();
-        rows = rows.filter((r) => {
-          if (vistos.has(r.cd_compra)) return false;
-          vistos.add(r.cd_compra);
-          return true;
-        });
-      }
+  const { data = VAZIO, isLoading, error, refetch, isFetching } = useQuery({ queryKey: ['followups', modo], staleTime: 60_000, queryFn: () => buscarFollowups(modo) });
 
-      // Busca as compras dos follows em blocos (em paralelo) e junta client-side
-      const cds = [...new Set(rows.map((r) => r.cd_compra).filter((c) => c > 0))];
-      const comprasPorCd = new Map<number, any>();
-      const blocosCds: number[][] = [];
-      for (let i = 0; i < cds.length; i += 300) blocosCds.push(cds.slice(i, i + 300));
-      for (let i = 0; i < blocosCds.length; i += 6) {
-        const lote = blocosCds.slice(i, i + 6);
-        const resultados = await Promise.all(
-          lote.map((ids) =>
-            supabase
-              .from('controle_compras')
-              .select('cd_compra, dc_fornecedor, dc_grupo, dc_canal, dc_linha, dc_griffe, cd_pedido_fornecedor, cd_material_fornecedor, cd_pedido_sap, cd_material_pai, dc_status')
-              .in('cd_compra', ids)
-              .limit(1000),
-          ),
-        );
-        for (const { data: bloco, error } of resultados) {
-          if (error) throw error;
-          for (const c of bloco ?? []) comprasPorCd.set(c.cd_compra, c);
-        }
-      }
-
-      rows = rows
-        .map((r) => ({ ...r, compra: comprasPorCd.get(r.cd_compra) }))
-        .filter((r) => r.compra && r.compra.dc_status !== 'EXCLUIDO');
-
-      return (rows ?? []).map((r: any): LinhaFollow => ({
-        ...r,
-        dc_fornecedor: r.compra?.dc_fornecedor,
-        dc_grupo: r.compra?.dc_grupo,
-        dc_canal: r.compra?.dc_canal,
-        dc_griffe: r.compra?.dc_griffe,
-        cd_pedido_fornecedor: r.compra?.cd_pedido_fornecedor,
-        cd_material_fornecedor: r.compra?.cd_material_fornecedor,
-        cd_material_pai: r.compra?.cd_material_pai,
-        produto: `${r.compra?.dc_grupo ?? ''} ${(r.compra?.dc_canal ?? '').slice(0, 3)} | ${['ESSENTIAL', 'CHILLI BEANS', 'PREMIUM'].includes(r.compra?.dc_linha) ? r.compra?.dc_linha : r.compra?.dc_griffe ?? ''}`,
-        pedido_sap: `${r.compra?.cd_pedido_sap ?? ''} - ${r.compra?.cd_material_pai ?? ''}`,
-      }));
-    },
-  });
-
-  const filtrados = useMemo(() => {
-    let r = data ?? [];
-    if (fornecedor) r = r.filter((x) => x.dc_fornecedor === fornecedor);
-    if (canal) r = r.filter((x) => x.dc_canal === canal);
-    if (grupo) r = r.filter((x) => x.dc_grupo === grupo);
-    if (pi) r = r.filter((x) => (x.cd_pedido_fornecedor ?? '').toLowerCase().includes(pi.toLowerCase()));
-    if (materialPai) r = r.filter((x) => (x.cd_material_pai ?? '').toLowerCase().includes(materialPai.toLowerCase()));
-    return r;
-  }, [data, fornecedor, canal, grupo, pi, materialPai]);
+  const situacoes = useMemo(() => new Map<number, SituacaoFollow>(data.map((l) => [l.cd_compra, situacaoDe(l, modo)])), [data, modo]);
+  // o resumo segue os filtros; a situação escolhida nele só recorta a lista
+  const filtrados = useMemo(
+    () =>
+      data.filter(
+        (l) =>
+          (!fornecedor || l.dc_fornecedor === fornecedor) && (!canal || l.dc_canal === canal) && (!grupo || l.dc_grupo === grupo) &&
+          contem(l.cd_pedido_fornecedor, pi) && contem(l.cd_material_pai, materialPai),
+      ),
+    [data, fornecedor, canal, grupo, pi, materialPai],
+  );
+  const linhas = useMemo(() => {
+    const daSituacao = filtrados.filter((l) => !situacao || (situacao === 'sem_pi' ? !l.embarcado && semPi(l) : situacoes.get(l.cd_compra) === situacao));
+    const encerrada = (l: LinhaFollow) => ['embarcada', 'recebida'].indexOf(situacoes.get(l.cd_compra)!) + 1;
+    // em aberto, o que vence primeiro; respondido, o que ainda está com o fornecedor e o mais recente
+    return modo === 'aguardando'
+      ? daSituacao.sort((a, b) => Number(!!a.embarcado) - Number(!!b.embarcado) || (a.dt_delivery ?? '9').localeCompare(b.dt_delivery ?? '9') || a.cd_compra - b.cd_compra)
+      : daSituacao.sort((a, b) => encerrada(a) - encerrada(b) || b.cd_follow_forn - a.cd_follow_forn);
+  }, [filtrados, situacao, situacoes, modo]);
+  const filtrar = (campo: keyof typeof filtros) => (valor: string) => setFiltros((f) => ({ ...f, [campo]: valor }));
 
   const [exportando, setExportando] = useState(false);
 
@@ -147,7 +73,10 @@ export default function FollowupFornecedor() {
     setExportando(true);
     try {
       await abrirExcelJS(); // sem o gerador nem começa: nada muda no banco
-      const { baixados, gerados, linhas } = await prepararExportacaoFollow({ fornecedor, canal, grupo, pi, materialPai });
+      const preparado = await prepararExportacaoFollow({ fornecedor, canal, grupo, pi, materialPai });
+      const { baixados, gerados } = preparado;
+      // com uma situação escolhida, o arquivo leva só ela
+      const linhas = situacao && modo === 'aguardando' ? preparado.linhas.filter((l) => situacaoDe({ dt_delivery: l.deliveryDate ?? undefined }, modo) === situacao) : preparado.linhas;
       qc.invalidateQueries({ queryKey: ['followups'] });
       const resumo = `${gerados} gerado(s), ${baixados} com baixa por embarque`;
       if (linhas.length === 0) {
@@ -304,32 +233,62 @@ export default function FollowupFornecedor() {
     qc.invalidateQueries({ queryKey: ['compras_lista'] });
   };
 
+  const respondidos = modo === 'respondidos';
+  const selo = (l: LinhaFollow) => visualDe(situacoes.get(l.cd_compra) ?? situacaoDe(l, modo));
   const colunas: Coluna<LinhaFollow>[] = [
-    { key: 'cd_follow_forn', titulo: 'Follow' },
-    { key: 'cd_compra', titulo: 'CD' },
-    { key: 'dt_inicio_followup', titulo: 'Início', render: (r) => formatDate(r.dt_inicio_followup) },
-    { key: 'dc_fornecedor', titulo: 'Fornecedor' },
-    { key: 'produto', titulo: 'Produto' },
-    { key: 'cd_pedido_fornecedor', titulo: 'PI' },
-    { key: 'cd_material_fornecedor', titulo: 'Ref Fornecedor' },
-    { key: 'pedido_sap', titulo: 'Pedido SAP' },
-    { key: 'dc_status_fornecedor', titulo: 'Status Fornecedor' },
-    { key: 'dt_revised_delivery_original', titulo: 'Delivery Atual', render: (r) => formatDate(r.dt_revised_delivery_original) },
-    { key: 'dt_revised_delivery_proposta', titulo: 'Delivery Proposta', render: (r) => formatDate(r.dt_revised_delivery_proposta) },
-    { key: 'dc_avaliacao_comprador', titulo: 'Avaliação' },
-    { key: 'dc_numero_bl', titulo: 'BL' },
-    { key: 'dt_novo_recebimento_comprador', titulo: 'Rec Revisado', render: (r) => formatDate(r.dt_novo_recebimento_comprador) },
-    { key: 'dt_novo_delivery_comprador', titulo: 'Delivery Revisado', render: (r) => formatDate(r.dt_novo_delivery_comprador) },
-    { key: 'dc_novo_modal_comprador', titulo: 'Modal Revisado' },
+    { key: '__foto', titulo: 'Foto', ordenavel: false, render: (l) => <Miniatura materialPai={l.cd_material_pai} guardada={mapaFotos?.get(l.cd_material_fornecedor ?? '') ?? mapaFotos?.get(l.cd_material_pai ?? '')} /> },
+    { key: 'cd_compra', titulo: 'Compra', className: 'font-semibold', abaixo: [{ key: 'cd_follow_forn', titulo: 'Follow' }] },
+    {
+      key: 'dc_fornecedor', titulo: 'Fornecedor', className: 'font-medium max-w-[126px] 2xl:max-w-[200px]',
+      abaixo: [{ key: 'cd_pedido_fornecedor', titulo: 'PI', valor: (l) => l.cd_pedido_fornecedor ?? 'Sem PI', render: (l) => (semPi(l) ? <span className="font-medium text-warn">Sem PI</span> : l.cd_pedido_fornecedor!) }],
+    },
+    {
+      key: 'cd_material_fornecedor', titulo: 'Ref. fornecedor', className: 'max-w-[148px] 2xl:max-w-[230px]',
+      abaixo: [{ key: 'produto', titulo: 'Produto', valor: produtoCurto, render: produtoCurto }],
+    },
+    { key: 'cd_material_pai', titulo: 'Material', className: 'max-w-[110px]', abaixo: [{ key: 'cd_pedido_sap', titulo: 'Pedido SAP' }] },
+    { key: 'nr_quantidade', titulo: 'Qtde', className: 'font-semibold', render: (l) => formatNumber(l.nr_quantidade, 0) },
+    ...(respondidos
+      ? ([
+          {
+            key: 'dt_proposta', titulo: 'Delivery', className: 'font-medium',
+            valor: (l) => l.dt_proposta ?? l.dt_delivery, render: (l) => formatDate(l.dt_proposta ?? l.dt_delivery),
+            abaixo: [{
+              key: 'mudanca', titulo: 'Mudança', valor: (l) => diasEntre(l.dt_delivery, l.dt_proposta),
+              render: (l) => { const n = diasEntre(l.dt_delivery, l.dt_proposta) ?? 0; return <span className={cn(n > 0 && 'text-neg', n < 0 && 'text-pos')} title={`Antes: ${formatDate(l.dt_delivery)}`}>{mudancaTexto(l.dt_delivery, l.dt_proposta)}</span>; },
+            }],
+          },
+        ] satisfies Coluna<LinhaFollow>[])
+      : ([
+          {
+            key: 'dt_delivery', titulo: 'Delivery', className: 'font-medium', render: (l) => formatDate(l.dt_delivery),
+            abaixo: [{ key: 'prazo', titulo: 'Prazo', valor: (l) => prazoTexto(l, true), render: (l) => <span className={cn('font-medium', COR_PRAZO[situacoes.get(l.cd_compra) ?? ''])}>{prazoTexto(l, true)}</span> }],
+          },
+        ] satisfies Coluna<LinhaFollow>[])),
+    {
+      key: 'dt_recebimento', titulo: 'Recebimento', className: respondidos ? 'max-2xl:hidden' : undefined, valor: (l) => l.dt_novo_recebimento ?? l.dt_recebimento, render: (l) => formatDate(l.dt_novo_recebimento ?? l.dt_recebimento),
+      abaixo: [{ key: 'dc_modal', titulo: 'Modal', valor: (l) => l.dc_novo_modal ?? l.dc_modal, render: (l) => l.dc_novo_modal ?? l.dc_modal }],
+    },
+    {
+      key: 'resposta', titulo: respondidos ? 'Resposta' : 'Última resposta', className: 'max-w-[166px] 2xl:max-w-[420px]', valor: (l) => ultimaResposta(l)?.status,
+      render: (l) => (respondidos ? <span title={l.dc_status_fornecedor}><span className={cn('mr-1.5 inline-block h-2 w-2 rounded-full align-[1px]', selo(l).barra)} />{ultimaResposta(l)?.status}</span> : ultimaResposta(l)?.status),
+      abaixo: [{ key: 'resposta_obs', titulo: 'Observação', valor: respostaTexto, render: respostaTexto }],
+    },
+    ...(respondidos
+      ? ([{
+          key: 'dc_avaliacao_comprador', titulo: 'Avaliação', className: 'max-w-[140px] 2xl:max-w-[280px]', valor: (l) => (pendente(l.dc_avaliacao_comprador) ? '' : l.dc_avaliacao_comprador), render: (l) => l.dc_avaliacao_comprador,
+          abaixo: [{ key: 'dc_observacao_avaliacao', titulo: 'Observação' }],
+        }] satisfies Coluna<LinhaFollow>[])
+      : ([{ key: 'dt_inicio', titulo: 'Aberto em', className: 'max-2xl:hidden', render: (l) => formatDate(l.dt_inicio) }] satisfies Coluna<LinhaFollow>[])),
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="tela-larga space-y-4">
       <Cabecalho titulo="Follow-up Fornecedor">
-          <Acao icone={RefreshCw} rotulo="Atualizar" soIcone onClick={() => refetch()} />
+          <Acao icone={RefreshCw} rotulo="Atualizar" soIcone loading={isFetching && !isLoading} onClick={() => refetch()} />
           {editavel && (
             <>
-              <Acao icone={FileDown} rotulo="Exportar" loading={exportando} onClick={exportar} />
+              <Acao icone={FileDown} variant="default" rotulo="Exportar" loading={exportando} onClick={exportar} />
               <label>
                 <Acao icone={FileUp} rotulo="Importar respostas" loading={importando} onClick={() => document.getElementById('imp-follow')?.click()} />
                 <input
@@ -357,33 +316,46 @@ export default function FollowupFornecedor() {
           )}
       </Cabecalho>
 
-      <DataTable
-        filtros={
-          <>
-            <FiltroLista rotulo="Situação" largura={150} value={status} onChange={(v) => setStatus(v as StatusFiltro)} opcoes={[['SEM_RESPOSTA', 'Aguardando resposta'], ['COM_RESPOSTA', 'Com resposta']]} />
-            <FiltroLista rotulo="Fornecedor" largura={130} value={fornecedor} onChange={setFornecedor} opcoes={opcoes('FORNECEDOR')} />
-            <FiltroLista rotulo="Canal" value={canal} onChange={setCanal} opcoes={opcoes('CANAL')} />
-            <FiltroLista rotulo="Grupo" value={grupo} onChange={setGrupo} opcoes={[...new Set((compradores ?? []).map((c: any) => c.dc_grupo).filter(Boolean))] as string[]} />
-            <FiltroTexto rotulo="PI" value={pi} onChange={setPi} />
-            <FiltroTexto rotulo="Material Pai" value={materialPai} onChange={setMaterialPai} />
-          </>
-        }
-        filtrosAtivos={[fornecedor, canal, grupo, pi, materialPai].filter(Boolean).length + Number(status !== 'SEM_RESPOSTA')}
-        aoLimparFiltros={() => {
-          setStatus('SEM_RESPOSTA');
-          for (const limpar of [setFornecedor, setCanal, setGrupo, setPi, setMaterialPai]) limpar('');
-        }}
-        colunas={colunas}
-        dados={filtrados}
-        carregando={isLoading}
-        rowKey={(r) => r.cd_follow_forn}
-        onRowDoubleClick={(r) => setAvaliacao(r)}
-        rodape={<span className="ml-2 max-sm:hidden">Duplo clique avalia</span>}
-      />
+      <div className="space-y-3">
+        <div className="flex">
+          <Alternar rotulo="Respostas" valor={modo} opcoes={[['aguardando', 'Aguardando resposta'], ['respondidos', 'Com resposta']]} aoTrocar={(m) => { setModo(m); setSituacao(''); }} />
+        </div>
+        <ResumoFollow linhas={filtrados} modo={modo} situacoes={situacoes} situacao={situacao} aoEscolher={setSituacao} carregando={isLoading} />
+        {error ? (
+          <p className="rounded-2xl border bg-card px-4 py-10 text-center text-[13.5px] text-muted-foreground shadow-card">A lista não abriu: {(error as Error).message}</p>
+        ) : (
+          <DataTable
+            key={modo}
+            colunas={colunas}
+            dados={linhas}
+            carregando={isLoading}
+            rowKey={(l) => l.cd_follow_forn}
+            autofiltro
+            principais={respondidos ? ['dc_fornecedor', 'cd_pedido_fornecedor', 'dt_proposta', 'mudanca', 'resposta', 'produto'] : ['dc_fornecedor', 'cd_pedido_fornecedor', 'dt_delivery', 'prazo', 'resposta', 'produto']}
+            onRowClick={(l) => setAvaliacao(l)}
+            filtros={
+              <>
+                <FiltroLista
+                  rotulo="Situação" largura={140} value={situacao} onChange={setSituacao} todos="Todas"
+                  opcoes={[...Object.entries(respondidos ? RESPOSTAS : PRAZOS).map(([s, v]): [string, string] => [s, v.nome]), ...(respondidos ? [] : [['sem_pi', 'Sem PI'] as [string, string]])]}
+                />
+                <FiltroLista rotulo="Fornecedor" largura={130} value={fornecedor} onChange={filtrar('fornecedor')} opcoes={unicos(data.map((l) => l.dc_fornecedor))} />
+                <FiltroLista rotulo="Canal" value={canal} onChange={filtrar('canal')} opcoes={unicos(data.map((l) => l.dc_canal))} />
+                <FiltroLista rotulo="Grupo" value={grupo} onChange={filtrar('grupo')} opcoes={unicos(data.map((l) => l.dc_grupo))} />
+                <FiltroTexto rotulo="PI" value={pi} onChange={filtrar('pi')} />
+                <FiltroTexto rotulo="Material Pai" value={materialPai} onChange={filtrar('materialPai')} />
+              </>
+            }
+            filtrosAtivos={Object.values(filtros).filter(Boolean).length + (situacao ? 1 : 0)}
+            aoLimparFiltros={() => { setFiltros(SEM_FILTRO); setSituacao(''); }}
+          />
+        )}
+      </div>
 
       {avaliacao && (
         <AvaliacaoFollow
           follow={avaliacao}
+          modo={modo}
           somenteLeitura={!editavel}
           onFechar={(mudou) => {
             setAvaliacao(null);

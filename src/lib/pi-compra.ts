@@ -35,6 +35,24 @@ export const CAMPOS_PI = {
 } satisfies Partial<Record<keyof Compra, string>>;
 export type CampoPI = keyof typeof CAMPOS_PI;
 export const NOMES_CAMPOS = Object.keys(CAMPOS_PI) as CampoPI[];
+/** Campos de lista: tipo do combo e se as opções são as do grupo da compra (senão, as gerais) */
+export const LISTAS_PI: Partial<Record<CampoPI, [tipo: string, doGrupo: boolean]>> = {
+  dc_canal: ['CANAL', false],
+  dc_subgrupo: ['SUB GRUPO', true],
+  dc_status: ['STATUS', false],
+  dc_fornecedor: ['FORNECEDOR', false],
+  dc_modal: ['MODAL', true],
+  dc_material1: ['MATERIAL 1', true],
+  dc_material2: ['MATERIAL 2', true],
+  dc_atributo1: ['ATRIBUTO 1', true],
+  dc_atributo2: ['ATRIBUTO 2', true],
+  dc_info1: ['INFO 1', true],
+  dc_info2: ['INFO 2', true],
+  dc_info3: ['INFO 3', true],
+  dc_info4: ['INFO 4', true],
+  dc_linha: ['LINHA', false],
+  dc_griffe: ['GRIFFE', false],
+};
 
 const arred2 = (v: number) => Math.round(v * 100) / 100;
 const numerico = (campo: CampoPI) => campo.startsWith('nr_');

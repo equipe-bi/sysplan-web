@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FileUp, Save, SearchCheck, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -8,7 +8,8 @@ import { useAuth } from '@/context/AuthContext';
 import { GRUPO_GERAL, useCombos, useEssentials, useGrupos } from '@/services/combos';
 import { parsePI, extrairFotoPI, traduzCoresPI, type DadosPI } from '@/lib/pi-parser';
 import { salvarFotoProduto } from '@/lib/fotos';
-import { aplicarPI, CAMPOS_PI, mudarCampo, mudou, NOMES_CAMPOS, voltarCampo, type CampoPI } from '@/lib/pi-compra';
+import { celulasPI, lerComIA, valorSugerido, type AbaPI } from '@/lib/pi-leitura';
+import { aplicarPI, CAMPOS_PI, LISTAS_PI, mudarCampo, mudou, NOMES_CAMPOS, voltarCampo, type CampoPI } from '@/lib/pi-compra';
 import { labelsInfo, validaCompra } from '@/lib/regras';
 import { Acao, Cabecalho } from '@/components/layout/Cabecalho';
 import { Button } from '@/components/ui/button';
@@ -19,8 +20,9 @@ import { Badge } from '@/components/ui/misc';
 import { cn, formatNumber, hojeISO } from '@/lib/utils';
 import type { Compra } from '@/types';
 import { BuscaCompraAberta } from './BuscaCompraAberta';
+import { LeituraIA, type EstadoLeitura } from './LeituraIA';
 import { LinhaHoje } from './LinhaHoje';
-import { PlanilhaPI } from './PlanilhaPI';
+import { PlanilhaPI, type MarcaPlanilha } from './PlanilhaPI';
 
 interface CorLinha {
   numero: string;
@@ -34,7 +36,7 @@ export default function CadastroPI() {
   const { usuario, podeEditar, registraLog } = useAuth();
   const editavel = podeEditar('cadastro_pi');
   const { data: grupos } = useGrupos();
-  const { opcoes } = useCombos();
+  const { opcoes, isSuccess: listasProntas } = useCombos();
   const { data: essentials } = useEssentials();
 
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -50,6 +52,13 @@ export default function CadastroPI() {
   const [buscaAberta, setBuscaAberta] = useState(false);
   const [piExistente, setPiExistente] = useState<number | null>(null);
   const [salvando, setSalvando] = useState(false);
+  /** o que vai para a IA; só entra quando a PI e a compra dela já estão na tela */
+  const [planilha, setPlanilha] = useState<AbaPI[] | null>(null);
+  const [leitura, setLeitura] = useState<EstadoLeitura>({ situacao: 'parada' });
+  /** pontos da IA já usados ou tirados da lista */
+  const [vistos, setVistos] = useState<Set<number>>(new Set());
+  const [marca, setMarca] = useState<MarcaPlanilha | null>(null);
+  const pedidoIA = useRef<AbortController | null>(null);
 
   const { data: dicionarioCores } = useQuery({
     queryKey: ['prm_cor_pi'],
@@ -81,6 +90,8 @@ export default function CadastroPI() {
 
   const processarArquivo = async (file: File) => {
     setArquivo(file);
+    setPlanilha(null);
+    setMarca(null);
     const buffer = await file.arrayBuffer();
     let dados: DadosPI;
     try {
@@ -131,6 +142,7 @@ export default function CadastroPI() {
       setHoje(null);
       toast.info('PI sem "Sysplan number": clique em Buscar para escolher a compra em aberto.');
     }
+    setPlanilha(celulasPI(buffer));
   };
 
   /** Traz a compra para a tela, com os dados da PI por cima; falso se não achou */
@@ -200,6 +212,43 @@ export default function CadastroPI() {
   const data = (campo: CampoPI) =>
     linha(campo, <Input type="date" value={(compra?.[campo] as string) ?? ''} onChange={(e) => set(campo, e.target.value || null)} />);
 
+  /** Opções de cada campo de lista para o grupo da compra */
+  const opcoesPI = useMemo(
+    () => Object.fromEntries(Object.entries(LISTAS_PI).map(([campo, [tipo, doGrupo]]) => [campo, opcoes(tipo, doGrupo ? cdGrupo : undefined)])) as Partial<Record<CampoPI, string[]>>,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [listasProntas, cdGrupo],
+  );
+
+  const lerPI = async () => {
+    if (!compra?.cd_compra) return;
+    pedidoIA.current?.abort();
+    const pedido = new AbortController();
+    pedidoIA.current = pedido;
+    setLeitura({ situacao: 'lendo' });
+    setVistos(new Set());
+    setMarca(null);
+    try {
+      const r = await lerComIA({ compra, daPI, arquivo: arquivo?.name ?? null, aba: pi?.aba ?? null, planilha: planilha ?? [], cores, foto, opcoes: opcoesPI }, pedido.signal);
+      if (pedido.signal.aborted) return;
+      setLeitura({ situacao: 'pronta', leitura: r });
+      registraLog('LeituraIA - PI', compra.cd_compra, '', `${r.pontos.length} pontos`);
+    } catch (e) {
+      if (!pedido.signal.aborted) setLeitura({ situacao: 'erro', mensagem: e instanceof Error ? e.message : String(e) });
+    }
+  };
+
+  // PI na tela e ligada a uma compra: lê sozinha uma vez; trocar de arquivo ou de compra lê de novo
+  const cdCompra = compra?.cd_compra;
+  useEffect(() => {
+    setLeitura({ situacao: 'parada' });
+    if (editavel && planilha && cdCompra && listasProntas) lerPI();
+    return () => pedidoIA.current?.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editavel, planilha, cdCompra, listasProntas]);
+
+  const tirarPonto = (id: number) => setVistos((v) => new Set(v).add(id));
+  const errosIA = leitura.situacao === 'pronta' ? leitura.leitura.pontos.filter((p) => p.gravidade === 'erro' && !vistos.has(p.id)) : [];
+
   const salvar = async () => {
     if (!compra?.cd_compra) {
       toast.error('CD Sysplan não preenchido');
@@ -220,7 +269,10 @@ export default function CadastroPI() {
     }
     if (!(await confirmar({
       titulo: `Salvar na compra ${compra.cd_compra}`,
-      mensagem: mudancas.length ? `Muda ${mudancas.length === 1 ? '1 campo' : `${mudancas.length} campos`}: ${mudancas.map(nomeCampo).join(', ')}.` : 'Nenhum campo da compra muda.',
+      mensagem: [
+        mudancas.length ? `Muda ${mudancas.length === 1 ? '1 campo' : `${mudancas.length} campos`}: ${mudancas.map(nomeCampo).join(', ')}.` : 'Nenhum campo da compra muda.',
+        errosIA.length > 0 && `A IA apontou ${errosIA.length === 1 ? 'um erro' : `${errosIA.length} erros`} que ainda ${errosIA.length === 1 ? 'está' : 'estão'} na lista: ${errosIA.map((p) => p.titulo).join('; ')}.`,
+      ].filter(Boolean).join(' '),
       textoConfirmar: 'Salvar',
     }))) return;
     setSalvando(true);
@@ -310,6 +362,8 @@ export default function CadastroPI() {
     setDaPI({});
     setCdBusca('');
     setPiExistente(null);
+    setPlanilha(null);
+    setMarca(null);
   };
 
   const atualizaCor = (idx: number, idioma: 'pt' | 'ing', campo: string, valor: string) => {
@@ -336,8 +390,8 @@ export default function CadastroPI() {
       </Cabecalho>
 
       {arquivo && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          Arquivo: <Badge variant="secondary">{arquivo.name}</Badge>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          Arquivo: <Badge variant="secondary" className="min-w-0 shrink" title={arquivo.name}><span className="truncate">{arquivo.name}</span></Badge>
           {piExistente && (
             <Badge variant="destructive">PI já vinculada ao CD {piExistente}</Badge>
           )}
@@ -345,6 +399,20 @@ export default function CadastroPI() {
       )}
 
       <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-4 lg:items-start', arquivo ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]' : 'lg:grid-cols-[minmax(0,1fr)_300px]')}>
+        <div className="min-w-0 space-y-4">
+        {editavel && compra && (
+          <LeituraIA
+            estado={leitura}
+            vistos={vistos}
+            comPlanilha={!!planilha?.length}
+            nomeCampo={nomeCampo}
+            sugestaoDe={(p) => valorSugerido(p, compra, opcoesPI)}
+            aoLer={lerPI}
+            aoMostrar={(onde) => setMarca((m) => ({ onde, vez: (m?.vez ?? 0) + 1 }))}
+            aoUsar={(p, valor) => { if (p.campo !== 'geral') set(p.campo, valor); tirarPonto(p.id); }}
+            aoTirar={(p) => tirarPonto(p.id)}
+          />
+        )}
         <Card>
           <CardHeader>
             <CardTitle className="flex flex-wrap items-center gap-3">
@@ -430,11 +498,12 @@ export default function CadastroPI() {
             )}
           </CardContent>
         </Card>
+        </div>
 
         <div className="space-y-4 lg:sticky lg:top-3">
           {arquivo && (
             <Card>
-              <CardContent className="pt-4 sm:pt-4"><PlanilhaPI arquivo={arquivo} /></CardContent>
+              <CardContent className="pt-4 sm:pt-4"><PlanilhaPI arquivo={arquivo} aba={pi?.aba} marca={marca} /></CardContent>
             </Card>
           )}
           <Card>

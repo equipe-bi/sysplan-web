@@ -18,6 +18,8 @@ export interface CorPI {
 }
 
 export interface DadosPI {
+  /** aba de onde os dados saíram */
+  aba: string;
   cdSysplan: number;
   cdPI: string;
   deliveryDate: string | null;
@@ -53,7 +55,7 @@ export interface DadosPI {
 /** Rótulos do modelo da PI. Com o campo em branco, o vizinho é o rótulo da coluna seguinte, não o valor. */
 const ROTULOS =
   /^(summary|qty.*|total|average fob|sysplan num.*|po number|cb ref.*|pics|color approve|(lens|frame|temple|tips) (color|description).*|(frame|lens|temple|bridge|rim|tips|hinge) material.*|unit price.*|price total|supplier( name)?|payment( term)?|terms|order to|(invoice|pi) number|(invoice|delivery) date|product photo|last model|reorder|griffe|category|atribute.*|size code|spring hing|nose pad|clip ?on type)$/i;
-const ehRotulo = (v: unknown) => typeof v === 'string' && ROTULOS.test(v.trim().replace(/[\s:$]+$/, ''));
+export const ehRotulo = (v: unknown) => typeof v === 'string' && ROTULOS.test(v.trim().replace(/[\s:$]+$/, ''));
 
 interface Celula {
   r: number;
@@ -91,9 +93,26 @@ export function dataPI(v: any): string | null {
   return null;
 }
 
+/**
+ * Lê a primeira aba. Se nela não há PI (alguns fornecedores mandam um menu na frente e um modelo por aba), vale a aba
+ * visível mais preenchida.
+ */
 export function parsePI(buffer: ArrayBuffer): DadosPI {
   const wb = XLSX.read(buffer, { cellDates: true });
-  const ws = wb.Sheets[wb.SheetNames[0]];
+  const primeira = lerAba(wb.SheetNames[0], wb.Sheets[wb.SheetNames[0]]);
+  if (primeira.cdPI || primeira.refFornecedor || primeira.cores.length) return primeira;
+  const preenchidos = (d: DadosPI) =>
+    [d.cdPI, d.refFornecedor, d.fornecedor, d.deliveryDate, d.size, d.fobTotal].filter(Boolean).length + (d.qtdTotal ? 3 : 0) + d.cores.length;
+  let melhor = primeira;
+  for (const [i, nome] of wb.SheetNames.entries()) {
+    if (i === 0 || wb.Workbook?.Sheets?.[i]?.Hidden) continue;
+    const lida = lerAba(nome, wb.Sheets[nome]);
+    if (preenchidos(lida) > preenchidos(melhor)) melhor = lida;
+  }
+  return melhor;
+}
+
+function lerAba(aba: string, ws: XLSX.WorkSheet): DadosPI {
   const celulas = montarMatriz(ws);
 
   const achar = (rotulo: string, exato = false): Celula | null => {
@@ -157,6 +176,7 @@ export function parsePI(buffer: ArrayBuffer): DadosPI {
   }
 
   return {
+    aba,
     cdSysplan: numero(aoLado('Sysplan number')),
     cdPI: str(aoLado('PI number')),
     deliveryDate: dataPI(aoLado('Delivery Date')),

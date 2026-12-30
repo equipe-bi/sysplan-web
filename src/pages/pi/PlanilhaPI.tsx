@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -8,8 +8,37 @@ import { cn } from '@/lib/utils';
 
 const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 2];
 
+/** Célula ou faixa a mostrar: "C21", "C17:J17" ou "ABA!C21"; `vez` muda a cada pedido, para mostrar de novo a mesma */
+export interface MarcaPlanilha {
+  onde: string;
+  vez: number;
+}
+
+const coluna = (letras: string) => [...letras.toUpperCase()].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1;
+
+const numeroDaAba = (folhas: Folha[], nome: string) => folhas.findIndex((f) => f.nome.trim().toUpperCase() === nome.trim().toUpperCase());
+
+/** Lugar da marca na folha, em pixels a 100%; null quando o endereço não é desta planilha. Sem aba no endereço, vale a que o sistema leu. */
+function acharMarca(folhas: Folha[], onde: string, inicial: number) {
+  const m = onde.match(/^(?:'?(.+?)'?!)?\$?([A-Z]{1,2})\$?(\d{1,3})(?:\s*[:-]\s*\$?([A-Z]{1,2})\$?(\d{1,3}))?/i);
+  if (!m) return null;
+  const aba = m[1] ? numeroDaAba(folhas, m[1]) : inicial;
+  const folha = folhas[aba];
+  if (!folha) return null;
+  const c = coluna(m[2]);
+  const l = Number(m[3]) - 1;
+  const c2 = m[4] ? coluna(m[4]) : c;
+  const l2 = m[5] ? Number(m[5]) - 1 : l;
+  if (l < 0 || c2 < c || l2 < l || c2 + 1 >= folha.colunas.length || l2 + 1 >= folha.linhas.length) return null;
+  const x = folha.colunas[c];
+  const y = folha.linhas[l];
+  // célula mesclada: vale o tamanho dela inteira
+  const celula = m[4] ? undefined : folha.celulas.find((k) => k.id === `${m[2].toUpperCase()}${m[3]}`);
+  return { aba, x, y, w: celula?.w ?? folha.colunas[c2 + 1] - x, h: celula?.h ?? folha.linhas[l2 + 1] - y };
+}
+
 /** A planilha da PI como no Excel, só para conferir: nada nela muda a compra */
-export function PlanilhaPI({ arquivo }: { arquivo: File }) {
+export function PlanilhaPI({ arquivo, aba, marca }: { arquivo: File; aba?: string; marca?: MarcaPlanilha | null }) {
   const [folhas, setFolhas] = useState<Folha[] | null>(null);
   const [erro, setErro] = useState(false);
   const [aberta, setAberta] = useState(false);
@@ -35,15 +64,16 @@ export function PlanilhaPI({ arquivo }: { arquivo: File }) {
   }, [arquivo]);
 
   if (erro) return <p className="py-10 text-center text-[13.5px] text-muted-foreground">Não foi possível mostrar esta planilha.</p>;
+  const inicial = folhas && aba ? Math.max(0, numeroDaAba(folhas, aba)) : 0;
   if (!folhas) return <Skeleton className="h-[420px] w-full rounded-xl" />;
   return (
     <>
-      <Quadro folhas={folhas} titulo="Planilha da PI" altura="max-h-[420px] lg:max-h-[max(420px,calc(100vh-190px))]" aoAmpliar={() => setAberta(true)} />
+      <Quadro folhas={folhas} inicial={inicial} marca={marca} titulo="Planilha da PI" altura="max-h-[420px] lg:max-h-[max(420px,calc(100vh-190px))]" aoAmpliar={() => setAberta(true)} />
       {aberta && (
         <Dialog open onOpenChange={setAberta}>
           <DialogContent className="max-w-[1500px] w-[97vw]">
             <DialogHeader><DialogTitle className="truncate">{arquivo.name}</DialogTitle></DialogHeader>
-            <Quadro folhas={folhas} altura="max-h-[calc(94dvh-130px)]" />
+            <Quadro folhas={folhas} inicial={inicial} marca={marca} altura="max-h-[calc(94dvh-130px)]" />
           </DialogContent>
         </Dialog>
       )}
@@ -51,13 +81,17 @@ export function PlanilhaPI({ arquivo }: { arquivo: File }) {
   );
 }
 
-function Quadro({ folhas, titulo, altura, aoAmpliar }: { folhas: Folha[]; titulo?: string; altura: string; aoAmpliar?: () => void }) {
-  const [aba, setAba] = useState(0);
+/** Zoom que cabe na largura do quadro */
+const encaixe = (folha: Folha, largura: number) => Math.min(1, Math.max(0.5, (largura - 1) / folha.colunas[folha.colunas.length - 1]));
+
+function Quadro({ folhas, inicial, marca, titulo, altura, aoAmpliar }: { folhas: Folha[]; inicial: number; marca?: MarcaPlanilha | null; titulo?: string; altura: string; aoAmpliar?: () => void }) {
+  const [aba, setAba] = useState(inicial);
   /** sem escolha, cabe na largura do quadro */
   const [zoom, setZoom] = useState<number | null>(null);
   const [largura, setLargura] = useState(0);
   const caixa = useRef<HTMLDivElement>(null);
   const folha = folhas[aba];
+  const alvo = useMemo(() => (marca ? acharMarca(folhas, marca.onde, inicial) : null), [folhas, inicial, marca]);
 
   useLayoutEffect(() => {
     const medir = () => setLargura(caixa.current?.clientWidth ?? 0);
@@ -67,10 +101,26 @@ function Quadro({ folhas, titulo, altura, aoAmpliar }: { folhas: Folha[]; titulo
     return () => observador.disconnect();
   }, []);
 
+  useEffect(() => {
+    if (alvo) setAba(alvo.aba);
+  }, [alvo]);
+
+  // a aba certa já está na tela: traz o quadro e, dentro dele, a célula para o meio
+  const medida = zoom ?? 0;
+  useEffect(() => {
+    const no = caixa.current;
+    if (!alvo || !no || aba !== alvo.aba || !largura) return;
+    const escala = medida || encaixe(folhas[aba], largura);
+    no.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    no.scrollTo({ left: (alvo.x + alvo.w / 2) * escala - no.clientWidth / 2, top: (alvo.y + alvo.h / 2) * escala - no.clientHeight / 2, behavior: 'smooth' });
+    // só quando muda o pedido ou a aba; dar zoom depois não puxa a tela de volta
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alvo, aba, largura > 0]);
+
   if (!folha) return null;
   const w = folha.colunas[folha.colunas.length - 1];
   const h = folha.linhas[folha.linhas.length - 1];
-  const z = zoom ?? Math.min(1, Math.max(0.5, (largura - 1) / w));
+  const z = zoom ?? encaixe(folha, largura);
   const passo = (sentido: 1 | -1) => {
     const proximo = sentido > 0 ? ZOOMS.find((v) => v > z + 0.01) : [...ZOOMS].reverse().find((v) => v < z - 0.01);
     if (proximo) setZoom(proximo);
@@ -78,9 +128,9 @@ function Quadro({ folhas, titulo, altura, aoAmpliar }: { folhas: Folha[]; titulo
 
   return (
     <div className="min-w-0">
-      <div className="mb-2 flex items-center gap-1">
+      <div className="mb-2 flex items-center gap-1 max-sm:flex-wrap">
         {titulo && <h2 className="mr-2 shrink-0 text-[15px] font-semibold tracking-[-0.01em]">{titulo}</h2>}
-        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto scrollbar-thin">
+        <div className={cn('flex min-w-0 flex-1 gap-1 overflow-x-auto scrollbar-thin', folhas.length > 1 && 'max-sm:order-last max-sm:basis-full')}>
           {folhas.length > 1 &&
             folhas.map((f, i) => (
               <button
@@ -93,7 +143,7 @@ function Quadro({ folhas, titulo, altura, aoAmpliar }: { folhas: Folha[]; titulo
               </button>
             ))}
         </div>
-        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Diminuir" title="Diminuir" onClick={() => passo(-1)}><Minus /></Button>
+        <Button variant="ghost" size="icon" className="h-8 w-8 max-sm:ml-auto" aria-label="Diminuir" title="Diminuir" onClick={() => passo(-1)}><Minus /></Button>
         <button type="button" title="Ajustar à largura" onClick={() => setZoom(null)} className="w-11 text-center text-[12.5px] text-muted-foreground tabular hover:text-foreground">
           {Math.round(z * 100)}%
         </button>
@@ -134,6 +184,9 @@ function Quadro({ folhas, titulo, altura, aoAmpliar }: { folhas: Folha[]; titulo
                 </div>
               );
             })}
+            {alvo?.aba === aba && (
+              <span className="pointer-events-none absolute border-2 border-[#c4321f] bg-[#c4321f]/10" style={{ left: alvo.x - 2, top: alvo.y - 2, width: alvo.w + 3, height: alvo.h + 3 }} />
+            )}
           </div>
         </div>
       </div>
