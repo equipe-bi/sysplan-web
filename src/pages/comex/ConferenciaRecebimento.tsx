@@ -21,8 +21,8 @@ import { useAjustes, useConferencia } from './useConferencia';
 
 const COM_TUDO = ['aguardando', 'ok', 'tudo'];
 const VAZIO: LinhaCheck[] = [];
-/** Dá para resolver várias de uma vez: as de data, menos o pedido dividido que já entrou, e as que chegaram sem compra */
-const marcavel = (l: LinhaCheck) => l.status === 'so_mb51' || ((l.status === 'antecipar' || l.status === 'empurrar') && l.compras.length > 0 && !l.entrou);
+/** Dá para resolver várias de uma vez: as de data e as que chegaram sem compra */
+const marcavel = (l: LinhaCheck) => l.status === 'so_mb51' || ((l.status === 'antecipar' || l.status === 'empurrar') && l.compras.length > 0);
 const unicos = (valores: (string | undefined)[]) => [...new Set(valores.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 const pedidos = (n: number) => `${formatNumber(n, 0)} ${n === 1 ? 'pedido' : 'pedidos'}`;
 
@@ -142,9 +142,9 @@ export function ConferenciaRecebimento({ editavel, consumivel, aoTrocar }: { edi
       <Button variant={variant} size="sm" className="px-2.5 text-[12.5px]" disabled={salvando} onClick={aoClicar}>{rotulo}</Button>
     );
     if (direta) return botao(direta.rotulo, () => ajustar([direta.ajuste]));
-    if (l.status === 'empurrar' && !l.entrou && l.compras.length === 1) return <NovaData salvando={salvando} aoMudar={(dt) => ajustar([{ cd_compra: l.compras[0].cd_compra, dt_recebimento: dt }])} />;
+    if (l.status === 'empurrar' && l.compras.length === 1) return <NovaData salvando={salvando} aoMudar={(dt) => ajustar([{ cd_compra: l.compras[0].cd_compra, dt_recebimento: dt }])} />;
     if (l.status === 'so_mb51') return botao(l.soltas ? 'Ligar a uma compra' : 'Resolver', () => setAberta(l), l.soltas ? 'outline' : 'ghost');
-    return A_RESOLVER.includes(l.status) ? botao(l.entrou ? 'Ver entrada' : 'Resolver', () => setAberta(l), 'ghost') : null;
+    return A_RESOLVER.includes(l.status) ? botao('Resolver', () => setAberta(l), 'ghost') : null;
   };
 
   const colunas: Coluna<LinhaCheck>[] = [

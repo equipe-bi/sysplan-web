@@ -1,8 +1,9 @@
-import { formatDate, formatMes } from '@/lib/utils';
+import { formatDate, formatMes, formatNumber } from '@/lib/utils';
 
 /**
  * Conferência do recebimento: entradas do SAP (MB51) contra a Lista de Compras, por pedido + material e mês contra mês.
- * A classificação é a do notebook CheckRecebimento e vem pronta do banco (sysplan.fn_check_recebimento).
+ * A classificação é a do notebook CheckRecebimento e vem pronta do banco (sysplan.fn_check_recebimento). Pedido dividido com
+ * letra (4300014095A) vem uma linha por parcial, com as peças que couberam a ela.
  */
 export type Situacao = 'antecipar' | 'empurrar' | 'material' | 'so_mb51' | 'aguardando' | 'ok';
 
@@ -41,8 +42,8 @@ export interface LinhaCheck {
   soltas?: number;
   /** material diferente: os materiais do outro lado do mesmo pedido */
   outros?: string[];
-  /** pedido dividido: a compra leva letra no fim e a entrada veio sem ela */
-  entrou?: { pedido: string; de: string; ate: string; qtde: number };
+  /** pedido dividido: o que entrou além de todas as parciais, na última que chegou */
+  sobra?: number;
 }
 
 export interface Conferencia {
@@ -65,18 +66,27 @@ export const SITUACOES: Record<Situacao, { nome: string; apoio: string; barra: s
 export const A_RESOLVER: Situacao[] = ['antecipar', 'empurrar', 'material', 'so_mb51'];
 
 export const CONSUMIVEIS = 'MATERIAIS CONSUMIVEIS';
-export const chaveDe = (l: Pick<LinhaCheck, 'pedido' | 'material'>) => `${l.pedido}|${l.material}`;
+/** A mesma letra digitada em duas compras daria duas linhas iguais: a compra entra na chave */
+export const chaveDe = (l: Pick<LinhaCheck, 'pedido' | 'material'> & Partial<LinhaCheck>) => `${l.pedido}|${l.material}|${l.compras?.[0]?.cd_compra ?? ''}`;
 export const mesDe = (iso: string | null | undefined) => (iso ? formatMes(iso.slice(0, 7).replace('-', '')) : '');
+
+/** Parcial de um pedido dividido: a compra leva letra no fim, e o SAP só conhece o pedido inteiro */
+export const ehParcial = (l: Pick<LinhaCheck, 'pedido'>) => /^\d{10}[A-Z]+$/.test(l.pedido);
 
 /** O que aconteceu, em poucas palavras */
 export function explicar(l: LinhaCheck): string {
   const meses = Math.abs(l.meses ?? 0);
   const quantos = `${meses} ${meses === 1 ? 'mês' : 'meses'}`;
   if (l.status === 'antecipar') return `Chegou ${quantos} antes`;
-  if (l.status === 'empurrar') return l.entrou ? `Entrou como ${l.entrou.pedido}` : l.dt_sap ? `Chegou ${quantos} depois` : 'Não chegou até hoje';
+  if (l.status === 'empurrar') {
+    if (l.dt_sap) return `Chegou ${quantos} depois`;
+    return l.qtde_sap ? `Faltam ${formatNumber((l.qtde_compra ?? 0) - l.qtde_sap, 0)} de ${formatNumber(l.qtde_compra, 0)}` : 'Não chegou até hoje';
+  }
   if (l.status === 'material') return `${l.compras.length ? 'Chegou' : 'Previsto'} ${l.outros?.join(', ') ?? 'outro'}`;
   if (l.status === 'so_mb51') return l.soltas ? `${l.soltas} ${l.soltas === 1 ? 'compra' : 'compras'} do material sem entrada` : 'Sem compra na lista';
-  return l.status === 'ok' ? 'Chegou no mês previsto' : 'No prazo';
+  if (l.status === 'aguardando') return l.qtde_sap ? `Já chegaram ${formatNumber(l.qtde_sap, 0)} de ${formatNumber(l.qtde_compra, 0)}` : 'No prazo';
+  // diferença pequena de contagem não é notícia
+  return l.sobra && l.sobra >= (l.qtde_compra ?? 0) * 0.1 ? `No mês; entraram ${formatNumber(l.sobra, 0)} a mais` : 'Chegou no mês previsto';
 }
 
 /** Correção de um clique, quando não há dúvida: uma compra só e o SAP diz o mês ou o material certo */

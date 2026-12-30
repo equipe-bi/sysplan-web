@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Badge, Skeleton } from '@/components/ui/misc';
-import { SITUACOES, explicar, mesDe, periodo, type Ajuste, type LinhaCheck } from '@/lib/check-recebimento';
+import { SITUACOES, ehParcial, explicar, mesDe, type Ajuste, type LinhaCheck } from '@/lib/check-recebimento';
 import { cn, formatDate, formatNumber } from '@/lib/utils';
 import type { Compra } from '@/types';
 import { StatusCompra } from '../compras/ResumoCompra';
@@ -57,7 +57,9 @@ function Entradas({ alvo }: { alvo: AlvoDetalhe }) {
       ) : (
         <>
           <p className="mt-1 text-[19px] font-semibold leading-7 tracking-[-0.02em] tabular">
-            {formatNumber(total, 0)} <span className="text-[12.5px] font-normal tracking-normal text-muted-foreground">peças</span>
+            {formatNumber(total, 0)} <span className="text-[12.5px] font-normal tracking-normal text-muted-foreground">
+              {alvo.status && ehParcial(alvo) ? `peças no pedido, ${formatNumber(alvo.qtde_sap ?? 0, 0)} desta parcial` : 'peças'}
+            </span>
           </p>
           <ul className="mt-1 max-h-56 divide-y overflow-y-auto text-[13px] scrollbar-thin tabular">
             {data.map((n) => (
@@ -69,7 +71,7 @@ function Entradas({ alvo }: { alvo: AlvoDetalhe }) {
               </li>
             ))}
           </ul>
-          {alvo.dt_sap && primeira && alvo.dt_sap !== primeira && (
+          {!ehParcial(alvo) && alvo.dt_sap && primeira && alvo.dt_sap !== primeira && (
             <p className="mt-2 text-[12px] text-muted-foreground">A primeira conta em {mesDe(alvo.dt_sap)}, pelo fechamento.</p>
           )}
         </>
@@ -127,10 +129,7 @@ export function DetalheRecebimento({
     const s: { rotulo: string; novos: Partial<Record<Campo, string>> }[] = [];
     if (semCompra) return [{ rotulo: `Usar o pedido ${alvo.pedido} e ${mesDe(alvo.dt_sap)}`, novos: { cd_pedido_sap: alvo.pedido, dt_recebimento: alvo.dt_sap! } }];
     if (materialSap && c.cd_material_pai !== materialSap) s.push({ rotulo: `Material ${materialSap}`, novos: { cd_material_pai: materialSap } });
-    // pedido dividido: vale qualquer mês em que o pedido entrou
-    const mes = c.dt_recebimento?.slice(0, 7) ?? '';
-    const chegada = alvo.dt_sap ?? (alvo.entrou && (mes < alvo.entrou.de.slice(0, 7) || mes > alvo.entrou.ate.slice(0, 7)) ? alvo.entrou.de : undefined);
-    if (chegada && mes !== chegada.slice(0, 7)) s.push({ rotulo: `Recebimento ${formatDate(chegada)}`, novos: { dt_recebimento: chegada } });
+    if (alvo.dt_sap && c.dt_recebimento?.slice(0, 7) !== alvo.dt_sap.slice(0, 7)) s.push({ rotulo: `Recebimento ${formatDate(alvo.dt_sap)}`, novos: { dt_recebimento: alvo.dt_sap } });
     if (compras?.length === 1 && alvo.qtde_sap && alvo.qtde_sap !== c.nr_quantidade) s.push({ rotulo: `Quantidade ${formatNumber(alvo.qtde_sap, 0)}`, novos: { nr_quantidade: String(alvo.qtde_sap) } });
     return s;
   };
@@ -166,7 +165,7 @@ export function DetalheRecebimento({
           </DialogTitle>
           <DialogDescription>
             {juntar(alvo.gp ?? alvo.descricao, alvo.griffe, alvo.canal)}
-            {status && <span className="block font-medium text-foreground">{explicar(alvo as LinhaCheck)}{alvo.entrou && `: ${formatNumber(alvo.entrou.qtde, 0)} peças, ${periodo(alvo.entrou.de, alvo.entrou.ate)}`}</span>}
+            {status && <span className="block font-medium text-foreground">{explicar(alvo as LinhaCheck)}</span>}
           </DialogDescription>
         </DialogHeader>
 
